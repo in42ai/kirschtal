@@ -71,6 +71,66 @@ func battle(number):
 	print("WAVE ",number,"   defeats ",a.defeats,"   bowl ",a.hp,"   simulated ",ticks/60.," s")
 	check(game.state=="play" and a.wave==number+1,"wave %d completed"%number)
 
+func check_sound():
+	var music=AudioServer.get_bus_index("Music")
+	var effects=AudioServer.get_bus_index("Effects")
+	if music<0 or effects<0:
+		check(false,"separate music and effects buses")
+		return
+	check(game.music.bus=="Music" and game.music.playing,"music routed to Music")
+	var original=[]
+	for bus in [music,effects]:
+		original.append([roundi(100*AudioServer.get_bus_volume_linear(bus)),AudioServer.is_bus_mute(bus)])
+	choose("Sound")
+	await process_frame
+	await process_frame
+	var sliders=game.ui.stack.find_children("*","HSlider",true,false)
+	check(sliders.size()==2,"two volume controls")
+	if sliders.size()!=2: return
+	click(center(sliders[0]))
+	check(is_equal_approx(AudioServer.get_bus_volume_linear(music),.5),"change music during playback")
+	sliders[1].value=73
+	choose("Stumm")
+	check(AudioServer.is_bus_mute(music) and not AudioServer.is_bus_mute(effects),"mute just music")
+	check(is_equal_approx(AudioServer.get_bus_volume_linear(effects),.73),"independent effect volume")
+	game._effect("glocke")
+	var bell=game.get_child(-1)
+	check(bell is AudioStreamPlayer and bell.bus=="Effects" and bell.playing,"bell routed to effects")
+	for track in ["welle","finale","wiese"]:
+		game._track(track)
+		check(AudioServer.is_bus_mute(music) and game.music.bus=="Music","quiet track change "+track)
+	key(KEY_M)
+	check(AudioServer.is_bus_mute(0),"global mute shortcut")
+	choose("Gesamtton einschalten   ·   M")
+	check(not AudioServer.is_bus_mute(0) and AudioServer.is_bus_mute(music),"global unmute preserves music mute")
+	await snapshot("sound-en")
+	choose("Zurück")
+	await process_frame
+	await process_frame
+	choose("Deutsch")
+	await process_frame
+	await process_frame
+	var options=ConfigFile.new()
+	check(options.load(game.OPTIONS)==OK and options.get_value("sound","Music_muted",false) and options.get_value("sound","Effects")==73,"language change preserves sound settings")
+	choose("Sound")
+	await process_frame
+	await process_frame
+	choose("Einschalten")
+	check(not AudioServer.is_bus_mute(music) and is_equal_approx(AudioServer.get_bus_volume_linear(music),.5),"restore previous music volume")
+	sliders=game.ui.stack.find_children("*","HSlider",true,false)
+	sliders[1].value=0
+	check(AudioServer.is_bus_mute(effects) and not AudioServer.is_bus_mute(music),"zero silences only effects")
+	await snapshot("sound-de")
+	for i in 2:
+		sliders[i].value=original[i][0]
+		if original[i][1]: sliders[i].value=0
+	choose("Zurück")
+	await process_frame
+	await process_frame
+	choose("English")
+	await process_frame
+	await process_frame
+
 func run():
 	game=preload("res://main.tscn").instantiate()
 	check(game.blood,"blood enabled by default")
@@ -129,6 +189,7 @@ func run():
 	check(tr("Welle %d / 9   ·   ")%3=="Wave 3 / 9   ·   ","formatted HUD in English")
 	check(tr("Marken %d    ·    %.1f m³ Erde")%[1,0.]=="Tokens 1    ·    0.0 m³ soil","single token in English")
 	await snapshot("settings-en")
+	await check_sound()
 	var before=game.blood
 	for expected in [not before,before]:
 		choose("Blutmodus aus" if expected else "Blutmodus an")
@@ -237,6 +298,8 @@ func run():
 	key(KEY_SPACE)
 	check(dir.focus==Vector3.ZERO and not dir.player.jump,"Space centers map without jumping")
 	a.announce(["earth",Vector3(9,-4,0),3.35,false])
+	var creaks=a.find_children("*","AudioStreamPlayer3D",true,false)
+	check(not creaks.is_empty() and creaks[0].bus=="Effects","spatial cave warning routed to effects")
 	var ceiling=a.ground(9,0)
 	var roof=dir.unproject_position(a.to_global(ceiling))
 	point(roof)

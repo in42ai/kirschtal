@@ -6,6 +6,8 @@ var room=preload("res://net/room.gd").new()
 var sync=preload("res://net/sync.gd").new()
 var catchup=preload("res://net/catchup.gd").new()
 var ui=preload("res://interface.gd").new()
+const SOUND_BUSES=["Music","Effects"]
+var sound_save=Timer.new()
 var music=AudioStreamPlayer.new()
 var filter_id=-1
 var menu_world
@@ -33,6 +35,7 @@ var clips={}
 var effect_clock={}
 
 func _ready():
+	add_child(sound_save)
 	if has_display:
 		var options=ConfigFile.new()
 		if FileAccess.file_exists(OPTIONS):
@@ -40,6 +43,12 @@ func _ready():
 			else:
 				blood=options.get_value("effekte","blut",true)
 				language=options.get_value("ui","language","system")
+		for channel in SOUND_BUSES:
+			var bus=AudioServer.get_bus_index(channel)
+			AudioServer.set_bus_volume_linear(bus,clampi(options.get_value("sound",channel,100),1,100)/100.)
+			AudioServer.set_bus_mute(bus,options.get_value("sound",channel+"_muted",false))
+		sound_save.one_shot=true
+		sound_save.timeout.connect(_save_sound)
 		_apply_language()
 	room.name="Room"
 	sync.name="Sync"
@@ -48,6 +57,7 @@ func _ready():
 	catchup.name="CatchUp"
 	add_child(catchup)
 	add_child(ui)
+	music.bus="Music"
 	add_child(music)
 	room.opened.connect(_opened)
 	room.joined.connect(_joined)
@@ -83,6 +93,7 @@ static func _finish_close(tree):
 	tree.quit()
 
 func _exit_tree():
+	if not sound_save.is_stopped(): _save_sound()
 	if filter_id>=0: AudioServer.remove_bus_effect(0,filter_id)
 
 func daylight():
@@ -141,6 +152,7 @@ func _effect(name):
 	if not has_display or Time.get_ticks_msec()<effect_clock.get(name,0): return
 	effect_clock[name]=Time.get_ticks_msec()+(40 if name=="kern" else 180)
 	var player=AudioStreamPlayer.new()
+	player.bus="Effects"
 	player.stream=clips[name]
 	player.volume_db=-17 if name in ["plopp","kern"] else -9
 	add_child(player)
@@ -162,7 +174,24 @@ func _save_settings(choice:String,show_blood:bool):
 	var options=ConfigFile.new()
 	options.set_value("effekte","blut",show_blood)
 	options.set_value("ui","language",choice)
+	for channel in SOUND_BUSES:
+		var bus=AudioServer.get_bus_index(channel)
+		options.set_value("sound",channel,volume_percent(bus))
+		options.set_value("sound",channel+"_muted",AudioServer.is_bus_mute(bus))
 	return options.save(OPTIONS)==OK
+
+func volume_percent(bus:int)->int:
+	return roundi(100*AudioServer.get_bus_volume_linear(bus))
+
+func set_volume(bus:int,percent:int):
+	# Keep the last audible level so one click can restore it after muting.
+	if percent>0: AudioServer.set_bus_volume_linear(bus,percent/100.)
+	AudioServer.set_bus_mute(bus,percent==0)
+	sound_save.start(.25)
+
+func _save_sound():
+	if not _save_settings(language,blood):
+		ui.note("Einstellungen konnten nicht gespeichert werden.")
 
 func set_language(choice:String):
 	if not _save_settings(choice,blood):
@@ -194,6 +223,7 @@ func _pip_sound():
 
 func mute():
 	AudioServer.set_bus_mute(0,not AudioServer.is_bus_mute(0))
+	ui.update_mute()
 
 func solo():
 	online=false

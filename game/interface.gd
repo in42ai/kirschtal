@@ -32,6 +32,7 @@ var timer=0.
 var marker
 var stats
 var lineup
+var mute_button
 
 func _ready():
 	main=get_parent()
@@ -92,6 +93,7 @@ func row(parent,gap=10):
 	return line
 
 func reset():
+	mute_button=null
 	for n in root.get_children():
 		root.remove_child(n)
 		n.queue_free()
@@ -239,16 +241,56 @@ func settings():
 		var choice=button(languages,names[id],main.set_language.bind(id),main.language==id)
 		choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		choice.add_theme_font_size_override("font_size",17)
-	button(stack,"Ton aus" if AudioServer.is_bus_mute(0) else "Ton an",func():
-		main.mute()
-		settings())
+	button(stack,"Sound",sound_menu)
 	button(stack,"Blutmodus an" if main.blood else "Blutmodus aus",func():
 		var before=main.blood
 		main.toggle_blood()
 		if before!=main.blood: settings()
 	,main.blood)
-	label(stack,"Musik mit Eleven Music von ElevenLabs",15,MINT)
 	button(stack,"Zurück",menu_pause if main.paused else home,true)
+
+func sound_menu():
+	menu("Sound","")
+	volume_control("Musik","Music")
+	volume_control("Soundeffekte","Effects")
+	mute_button=button(stack,"",main.mute)
+	update_mute()
+	label(stack,"Musik mit Eleven Music von ElevenLabs",15,MINT)
+	button(stack,"Zurück",settings,true)
+
+func update_mute():
+	if mute_button:
+		mute_button.text=tr("Gesamtton einschalten   ·   M" if AudioServer.is_bus_mute(0) else "Alles stummschalten   ·   M")
+
+func volume_control(title,channel):
+	var bus=AudioServer.get_bus_index(channel)
+	var heading=row(stack)
+	label(heading,title,21,PAPER,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var level=label(heading,"",20,PAPER,true)
+	var controls=row(stack,18)
+	var slider=HSlider.new()
+	slider.accessibility_name=tr(title)
+	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size.y=42
+	slider.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	slider.add_theme_stylebox_override("slider",style(LEAF,5,5))
+	slider.add_theme_stylebox_override("grabber_area",style(YELLOW,5,5))
+	slider.add_theme_stylebox_override("grabber_area_highlight",style(PAPER,5,5))
+	for key in ["grabber","grabber_highlight"]:
+		slider.add_theme_icon_override(key,preload("res://icons/volume.svg"))
+	controls.add_child(slider)
+	var toggle=button(controls,"",func():
+		slider.value=main.volume_percent(bus) if slider.value==0 else 0)
+	toggle.custom_minimum_size=Vector2(126,42)
+	toggle.add_theme_font_size_override("font_size",17)
+	var show_level=func(value):
+		level.text="%d %%"%value
+		level.add_theme_color_override("font_color",PINK if value==0 else YELLOW)
+		toggle.text=tr("Einschalten" if value==0 else "Stumm")
+	slider.value=0 if AudioServer.is_bus_mute(bus) else main.volume_percent(bus)
+	show_level.call(slider.value)
+	slider.value_changed.connect(show_level)
+	slider.value_changed.connect(func(value): main.set_volume(bus,int(value)))
 
 func guide():
 	menu("Steuerung","Mit B stützt du eine Höhle ab. Halte die Maustaste für Dauerfeuer oder zum Graben.")

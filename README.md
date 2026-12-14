@@ -10,6 +10,8 @@ Dig trenches, build towers and keep nine waves of jam thieves away from a bulldo
 
 Download the ZIP for your platform and extract the entire folder before launching. The game supports English and German. Blood effects are enabled by default and can be turned off in **Settings**. If you fall through the map, you return beside Knödel with your health, soil and coins intact.
 
+Open **Settings → Sound** from the main or pause menu to adjust or mute music and sound effects separately. The game remembers both settings. Press **M** to temporarily mute or restore all audio.
+
 ## Kirschen für Knödel
 
 Neun Wellen Marmeladendiebe, ein Kirschfest und eine Bulldogge im Liegestuhl. Verteidige mit bis zu 15 Mitspielern Knödels Schüssel. Grabe Umwege in die Wiese, setze Türme an die Kehren und lass Knödels Kirschkern durch die Reihe rollen.
@@ -19,6 +21,8 @@ Neun Wellen Marmeladendiebe, ein Kirschfest und eine Bulldogge im Liegestuhl. Ve
 Lade das passende ZIP herunter und entpacke es vollständig. Für Solo und **Mit KI spielen** ist alles enthalten. In der KI-Lobby sind bis zu 15 Bots und zwei gleich große Teams möglich. Für 8 gegen 8 wähle **Duell** und 15 KI-Spieler.
 
 Unter **Settings → Language** bzw. **Einstellungen → Sprache** stehen **System**, **English** und **Deutsch** zur Wahl. Mit der Voreinstellung **System** startet das Spiel auf deutschsprachigen Systemen auf Deutsch, sonst auf Englisch. Du kannst die Sprache auch im Pausenmenü wechseln. Das Spiel speichert deine Wahl auf diesem Rechner.
+
+Unter **Einstellungen → Sound** im Haupt- oder Pausenmenü regelst du Musik und Soundeffekte getrennt. **Stumm** schaltet nur die jeweilige Spur aus. **Einschalten** stellt ihre vorige Lautstärke wieder her. Das Spiel speichert beide Einstellungen. Mit **M** schaltest du vorübergehend den gesamten Ton aus und wieder ein.
 
 | Plattform | Archiv | Programm nach vollständigem Entpacken |
 |---|---|---|

@@ -213,6 +213,7 @@ static func warning(arena:Node3D,at:Vector3,seconds:float):
 	t.tween_callback(cracks.queue_free)
 	if not _creak: _creak=_synth()
 	var sound=AudioStreamPlayer3D.new()
+	sound.bus="Effects"
 	sound.stream=_creak
 	sound.position=at
 	sound.unit_size=18.
