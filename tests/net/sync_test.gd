@@ -1,0 +1,187 @@
+extends SceneTree
+
+func _initialize() -> void:
+	root.add_child.call_deferred(Probe.new())
+
+
+class Probe extends Node:
+	const Arena = preload("res://arena.gd")
+	const SIDES = [{1:false, 2:false, 3:false}, {4:false}]
+	var room := preload("res://net/room.gd").new()
+	var sync := preload("res://net/sync.gd").new()
+	var arenas := []
+	var local
+	var me := 0
+	var count := 0
+	var playing := false
+	var finished := false
+	var notices := []
+	var saw_motion := false
+	var saw_egg := false
+	var saw_seed := false
+	var age := 0.0
+
+	func _ready() -> void:
+		name = "SyncTest"
+		add_child(room)
+		sync.name = "Sync"
+		add_child(sync)
+		sync.message.connect(func(text): notices.append(text))
+		room.failed.connect(_failed)
+		get_tree().create_timer(30).timeout.connect(func(): _failed("Timeout"))
+		var args := OS.get_cmdline_user_args()
+		if args[1] == "host":
+			room.opened.connect(func(code): print("ROOM ", code))
+			room.host(args[0])
+		else:
+			room.joined.connect(func(): connected.rpc_id(1))
+			room.join(args[0], args[1])
+
+	func _failed(reason: String) -> void:
+		if finished and reason.contains("Host"):
+			get_tree().quit()
+		else:
+			push_error(reason)
+			get_tree().quit(1)
+
+	@rpc("any_peer", "reliable")
+	func connected() -> void:
+		count += 1
+		if count == 3:
+			count = 0
+			room.lock()
+			setup.rpc()
+
+	@rpc("authority", "call_local", "reliable")
+	func setup() -> void:
+		me = multiplayer.get_unique_id()
+		for i in SIDES.size():
+			if me != 1 and not SIDES[i].has(me): continue
+			var a = Arena.new()
+			a.position.x = 200 * i
+			add_child(a)
+			a.setup(181, i, SIDES[i], me, me == 1)
+			if a.roster.has(3):
+				var swimmer = a.roster[3]
+				swimmer.at = Vector3(26, -2.23, 33)
+				swimmer.body.position = swimmer.at
+			arenas.append(a)
+			if a.local_side: local = a
+		sync.bind(arenas)
+		if me == 3:
+			local.terrain.edit(local.ground(40,40), 2.5, false)
+		if me != 1:
+			loaded.rpc_id(1)
+
+	@rpc("any_peer", "reliable")
+	func loaded() -> void:
+		count += 1
+		if count != 3: return
+		count = 0
+		begin.rpc()
+		for a in arenas:
+			a.hp = 505 + a.team
+			for uid in a.props.keys():
+				var house = a.props[uid]
+				if house.kind != "haus": continue
+				for key in (["S_NW","S_SE","S_NE"] if a.team else ["W_S_0_1","D_0"]):
+					a._damage(uid,120,house.body.transform*house.parts[key].form.bounds.get_center())
+				break
+			a.announce(["arrive", 1, 0, a.ground(0,-29), 100])
+			a.announce(["defeat", 1])
+			a.announce(["arrive", 10+a.team, 2, a.ground(0,-42), 73+a.team])
+			a.enemies[10+a.team].anger = 3.2
+			a.announce(["roll", a.ground(4,4)])
+			a.flash(Vector3.UP, Vector3.ZERO, Color.WHITE)
+		await get_tree().create_timer(5).timeout
+		for i in [2,3,4]:
+			var a = arenas[1 if i == 4 else 0]
+			var ruins := {}
+			for uid in a.props:
+				if a.props[uid].kind == "schutt": ruins[uid] = a.props[uid].body.transform
+			verify.rpc_id(i, a.terrain.section_hashes(), a.roster[i].at, a.props.size(), ruins)
+
+	@rpc("authority", "call_local", "reliable")
+	func begin() -> void:
+		playing = true
+		if me == 2:
+			sync.action(1, local.ground(11,-8))
+		if me == 3:
+			sync.action(3, Vector3.ZERO)
+		if me == 4:
+			sync.action(3, local.ground(-7,1))
+
+	func _physics_process(dt: float) -> void:
+		if not playing: return
+		if me == 2 and age < 1 and age + dt >= 1:
+			local.roster[me].body.position.x += 4
+		age += dt
+		var move := Vector3.RIGHT if me == 2 and age < .5 else Vector3.ZERO
+		if me == 3: move = Vector3.DOWN
+		var p = local.roster[me]
+		if me == 2:
+			p.trigger = Vector3(1,1,0).normalized() if age < 1.5 else Vector3.ZERO
+		if me == 4:
+			p.slot = 9
+			p.trigger = Vector3.BACK if age <= dt else Vector3.ZERO
+		sync.input_move(move, .3, false)
+		if me != 1:
+			local.walk(local.roster[me], dt)
+		for a in arenas:
+			a.tick(dt)
+		if local.roster.has(2) and local.roster[2].pulse > 0 and local.roster[2].shooting:
+			saw_seed = true
+		for egg in local.fruit.eggs.values():
+			if egg.body.position.z > 8: saw_egg = true
+		for piece in local.debris.moving.values():
+			if piece.target.origin.distance_to(piece.body.position) > .02: saw_motion = true
+
+	@rpc("authority", "reliable")
+	func verify(hashes: PackedInt64Array, position: Vector3, props: int, ruins: Dictionary) -> void:
+		if saw_seed != (me != 4) or saw_egg != (me == 4) or not local.fruit.eggs.is_empty():
+			_failed("Missing team-specific seeds or egg movement and detonation")
+			return
+		if not saw_motion or ruins.is_empty():
+			_failed("Missing movement or settlement of debris")
+			return
+		for uid in ruins:
+			if not local.props.has(uid) or not ruins[uid].is_equal_approx(local.props[uid].body.transform):
+				_failed("Different resting pose of debris " + str(uid))
+				return
+		print("Shared rubble ", ruins.size())
+		if local.terrain.section_hashes() != hashes or local.props.size() != props:
+			_failed("World mismatch")
+			return
+		var p = local.roster[me]
+		if me == 3 and position.y > -5.0:
+			_failed("Diving input did not reach host")
+			return
+		if p.at.distance_to(position) > .3 or (me == 2 and p.at.distance_to(p.home) < 2):
+			_failed("Position mismatch %s, expected %s" % [p.at,position])
+			return
+		if (me == 2 and p.earth <= 0) or (me == 4 and p.gold != 100):
+			_failed("Budget mismatch %s %s" % [p.earth, p.gold])
+			return
+		if notices.size() != int(me == 3) or local.defeats != 1 or local.hp != 505 + local.team:
+			_failed("Wrong team or notice %s, defeats %d, health %d" % [notices, local.defeats, local.hp])
+			return
+		var e = local.enemies.get(10+local.team)
+		if local.enemies.size() != 1 or not e or e.hp != 73 + local.team or e.anger < 2:
+			_failed("Enemy mismatch")
+			return
+		if not local.pit or local.pit.at == local.pit.start:
+			_failed("Cherry pit mismatch")
+			return
+		finished = true
+		sync.clear()
+		print("MATCH ", me)
+		done.rpc_id(1)
+
+	@rpc("any_peer", "reliable")
+	func done() -> void:
+		count += 1
+		if count == 3:
+			print("COMPLETE sync")
+			sync.clear()
+			room.leave()
+			get_tree().quit()

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9e9">
+  <title>Cherries for Knödel · Kirschtal</title>
+  <meta name="description" content="Dig trenches, build towers and defend a bulldog's cherry bowl in Kirschtal. 3D tower defense for 1–16 players on Windows, macOS and Linux.">
+  <link rel="icon" href="media/cherries.svg">
+  <link rel="preload" href="fonts/titan-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-8 14-8 14 0m0-15a3 3 0 0 1 0 6m2 3q4 1 4 5"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M12 21V4m-7 7 7-7 7 7"/></symbol>
+    <symbol id="star" viewBox="0 0 36 44"><path d="M18 1Q20 19 35 22 20 25 18 43 16 26 1 22 16 19 18 1Z"/></symbol>
+  </svg>
+  <header>
+    <nav class="wrap">
+      <a class="brand" href="#top"><img src="media/cherries.svg" width="49" height="45" alt="">Kirschtal</a>
+      <a href="#gameplay" data-de="Spielprinzip">Gameplay</a>
+      <a href="#downloads">Downloads</a>
+      <div class="languages">
+        <button type="button" lang="en" aria-label="English" aria-pressed="true">EN</button>
+        <button type="button" lang="de" aria-label="Deutsch" aria-pressed="false">DE</button>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <img class="valley" src="media/hero.webp" alt="" width="2400" height="1440" fetchpriority="high">
+      <div class="wrap">
+        <div class="intro">
+          <div class="meta"><svg class="icon"><use href="#people"/></svg><span data-de="1–16 Spieler">1–16 Players</span><i></i>3D Tower Defense</div>
+          <h1>
+            <span data-de="Kirschen">Cherries</span>
+            <span class="bottom"><small data-de="für">for</small> Knödel</span>
+            <svg class="spark" aria-hidden="true"><use href="#star"/></svg>
+            <svg class="spark second" aria-hidden="true"><use href="#star"/></svg>
+          </h1>
+          <p data-de="Zieh Gräben, bau Türme und verteidige Knödels Kirschen gegen neun Wellen Marmeladendiebe.">Dig trenches, build towers and defend Knödel’s cherries against nine waves of jam thieves.</p>
+          <a class="action" href="#downloads"><svg class="icon"><use href="#download"/></svg><span data-de="Spiel herunterladen">Download game</span></a>
+          <div class="platforms">Windows &nbsp;·&nbsp; macOS &nbsp;·&nbsp; Linux</div>
+        </div>
+      </div>
+      <svg class="wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26Q190 -7 414 25T876 23T1244 22T1440 20V60H0Z"/></svg>
+    </section>
+    <section id="gameplay" class="wrap">
+      <div class="how">
+        <h2 data-de="So spielt ihr">How to play</h2>
+        <div class="choices">
+          <button type="button" aria-pressed="true" aria-controls="towers">
+            <span class="number">1</span>
+            <strong data-de="Leg die Route fest">Shape the route</strong>
+            <span data-de="Wechsle mit V in die Draufsicht. Grabe Umwege und setze deine Türme an die Kurven.">Press V for a bird’s-eye view. Dig a winding route and build towers at the bends.</span>
+          </button>
+          <button type="button" aria-pressed="false" aria-controls="thieves">
+            <span class="number">2</span>
+            <strong data-de="Fang die Diebe ab">Catch the thieves</strong>
+            <span data-de="Spring zurück ins Getümmel. Lass Bowling-Eier durch die Reihen rollen und pass auf die fliegenden Diebe auf.">Jump back into first person. Roll bowling eggs through the crowd and keep an eye on the skies.</span>
+          </button>
+          <button type="button" aria-pressed="false" aria-controls="bridge">
+            <span class="number">3</span>
+            <strong data-de="Lass die Brücke krachen">Bring down the bridge</strong>
+            <span data-de="Brich den Schlussstein heraus. Der Bogen stürzt ein und die Trümmer versperren den Weg, bis die Diebe ihn freiräumen.">Break the keystone to collapse the arch. The rubble blocks the path until the thieves clear it.</span>
+          </button>
+        </div>
+      </div>
+      <div class="photos">
+        <img id="towers" loading="lazy" src="media/towers.webp" alt="Towers guarding the valley from above" data-alt="Die Türme im Tal aus der Vogelperspektive">
+        <img id="thieves" hidden loading="lazy" src="media/thieves.webp" alt="Jam thieves on their way to the picnic" data-alt="Marmeladendiebe auf dem Weg zum Picknick">
+        <img id="bridge" hidden loading="lazy" src="media/bridge.webp" alt="The stone bridge breaking apart" data-alt="Die Steinbrücke beim Einsturz">
+      </div>
+    </section>
+    <section id="downloads">
+      <div class="wrap">
+        <h2 data-de="Spiel herunterladen">Download the game</h2>
+        <p data-de="Spiel allein, mit KI oder mit Freunden im Koop oder im Duell. Für eine gemeinsame Partie braucht ihr alle dieselbe Version.">Play solo, with AI, or with friends in co-op or versus. Everyone in a multiplayer game needs the same version.</p>
+        <div class="files">
+          <a download href="../build/Kirschtal-windows-x86_64.zip"><strong>Windows</strong><span>x86-64 · ZIP</span><svg class="icon"><use href="#download"/></svg></a>
+          <a download href="../build/Kirschtal.zip"><strong>macOS</strong><span>Apple Silicon · ZIP</span><svg class="icon"><use href="#download"/></svg></a>
+          <a download href="../build/Kirschtal-linux-x86_64.zip"><strong>Linux</strong><span>x86-64 · ZIP</span><svg class="icon"><use href="#download"/></svg></a>
+        </div>
+        <p class="notice" data-de="Entpacke das gesamte Archiv. Windows kann beim Start der unsignierten Version warnen. Die Mac-App ist nicht von Apple notarisiert.">Extract the entire archive. Windows may warn you about the unsigned app. The Mac app is not notarized by Apple.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#top"><img src="media/cherries.svg" width="40" height="37" alt="">Kirschtal</a>
+    <a class="source" href="../README.md">README</a>
+    <a href="#top"><span data-de="Nach oben">Back to top</span><svg class="icon"><use href="#up"/></svg></a>
+  </footer>
+</body>
+</html>

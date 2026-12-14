@@ -1,0 +1,23 @@
+#!/bin/sh
+# Apple Silicon, macOS. Leave globally installed engines and templates untouched.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p .tools .tools/home .tools/templates build
+(
+    cd .tools
+    fetch_verified() {
+        if [ ! -f "$1" ]; then
+            curl -fsSL --retry 3 --remove-on-error "$2" -o "$1"
+        fi
+        printf '%s  %s\n' "$3" "$1" | shasum -a 256 -c -
+    }
+    releases=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+    fetch_verified godot.zip "$releases/Godot_v4.8-stable_macos.arm64.zip" dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a
+    fetch_verified templates.tpz "$releases/Godot_v4.8-stable_export_templates.tpz" b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78
+    ditto -x -k godot.zip .
+    unzip -oq templates.tpz templates/macos.zip
+    ./Godot.app/Contents/MacOS/Godot --version
+)
+server/setup.sh
+native/build.sh
+scripts/godot --headless --import

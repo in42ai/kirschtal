@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p build/licenses
+cp game/addons/webrtc_native/LICENSE.* scripts/LICENSE.webrtc-sources.txt scripts/LICENSE.audio.txt build/licenses/
+cp LICENSE build/licenses/LICENSE.kirschtal
+cp LICENSE.artwork.md build/licenses/
+cp .tools/godot-cpp/LICENSE.md build/licenses/LICENSE.godot-cpp
+cp .tools/secp256k1/COPYING build/licenses/LICENSE.secp256k1
+cp .tools/Monocypher/LICENCE.md build/licenses/LICENSE.Monocypher
+scripts/godot --headless --script ../scripts/licenses.gd
+test -s build/licenses/LICENSE.godot-components

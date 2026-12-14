@@ -1,0 +1,8 @@
+[configuration]
+entry_symbol = "kirschtal_init"
+compatibility_minimum = "4.7"
+
+[libraries]
+macos = "res://terrain/bin/libkirschtal.dylib"
+linux = "res://terrain/bin/libkirschtal.so"
+windows = "res://terrain/bin/libkirschtal.dll"

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+python3 art/audio.py --check
+mkdir -p build
+scripts/godot --headless --import
+scripts/licenses
+scripts/godot --headless --export-release macOS "$PWD/build/Kirschtal.zip"
+(cd build && zip -qr Kirschtal.zip licenses)
+ditto -x -k build/Kirschtal.zip build
+codesign --verify --deep --strict --verbose=2 build/Kirschtal.app

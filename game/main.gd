@@ -1,0 +1,637 @@
+extends Node
+
+const Arena=preload("res://arena.gd")
+const Director=preload("res://director.gd")
+var room=preload("res://net/room.gd").new()
+var sync=preload("res://net/sync.gd").new()
+var catchup=preload("res://net/catchup.gd").new()
+var ui=preload("res://interface.gd").new()
+var music=AudioStreamPlayer.new()
+var filter_id=-1
+var menu_world
+var camera
+var arenas=[]
+var mine
+var state="home"
+var humans={}
+var duel=false
+var bots=0
+var url=""
+var code=""
+var online=false
+var building=false
+var auto_wave=false
+var remaining=0.
+var paused=false
+var opponent=600
+var score_time=0.
+var has_display=DisplayServer.get_name()!="headless"
+var blood=true
+var language="system"
+const OPTIONS="user://einstellungen.cfg"
+var clips={}
+var effect_clock={}
+
+func _ready():
+	if has_display:
+		var options=ConfigFile.new()
+		if FileAccess.file_exists(OPTIONS):
+			if options.load(OPTIONS)!=OK: push_error("Could not read settings.")
+			else:
+				blood=options.get_value("effekte","blut",true)
+				language=options.get_value("ui","language","system")
+		_apply_language()
+	room.name="Room"
+	sync.name="Sync"
+	add_child(room)
+	add_child(sync)
+	catchup.name="CatchUp"
+	add_child(catchup)
+	add_child(ui)
+	add_child(music)
+	room.opened.connect(_opened)
+	room.joined.connect(_joined)
+	room.failed.connect(_failed)
+	multiplayer.peer_disconnected.connect(_disconnected)
+	sync.message.connect(ui.note)
+	if has_display:
+		get_tree().auto_accept_quit=false
+		get_window().close_requested.connect(close_game)
+		daylight()
+		var low_pass=AudioEffectLowPassFilter.new()
+		low_pass.cutoff_hz=720.
+		filter_id=AudioServer.get_bus_effect_count(0)
+		AudioServer.add_bus_effect(0,low_pass)
+		AudioServer.set_bus_effect_enabled(0,filter_id,false)
+		for name in ["wiese","welle","finale","erde","bau","plopp","krach","loeffel","kauen","pfiff","glocke"]:
+			clips[name]=load("res://audio/%s.mp3"%name)
+		clips.kern=_pip_sound()
+		_show_valley()
+	ui.home()
+
+func close_game():
+	if is_queued_for_deletion(): return
+	# Stop streams before removing the players. Begin draining after the scene has left the tree.
+	for child in get_children():
+		if child is AudioStreamPlayer: child.stop()
+	_finish_close(get_tree())
+	queue_free()
+
+static func _finish_close(tree):
+	await tree.process_frame
+	await tree.create_timer(.12).timeout
+	tree.quit()
+
+func _exit_tree():
+	if filter_id>=0: AudioServer.remove_bus_effect(0,filter_id)
+
+func daylight():
+	var world=WorldEnvironment.new()
+	var env=Environment.new()
+	env.background_mode=Environment.BG_SKY
+	env.sky=Sky.new()
+	var sky=ProceduralSkyMaterial.new()
+	sky.sky_top_color=Color("397ec9")
+	sky.sky_horizon_color=Color("ffebc4")
+	sky.sky_curve=.3
+	sky.ground_horizon_color=Color("c4d2bc")
+	sky.ground_bottom_color=Color("749569")
+	env.sky.sky_material=sky
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("fff1dc")
+	env.ambient_light_energy=.42
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure=.92
+	env.fog_enabled=true
+	env.fog_light_color=Color("c4deed")
+	env.fog_density=.00115
+	env.fog_sky_affect=.1
+	world.environment=env
+	add_child(world)
+	var sun=DirectionalLight3D.new()
+	sun.rotation_degrees=Vector3(-43,-45,0)
+	sun.light_energy=1.22
+	sun.light_color=Color("ffe6c0")
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=93
+	sun.shadow_normal_bias=.85
+	sun.light_angular_distance=.7
+	add_child(sun)
+
+func _show_valley():
+	_track("wiese")
+	menu_world=Arena.new()
+	add_child(menu_world)
+	menu_world.setup_valley(211,true)
+	var eye=Camera3D.new()
+	menu_world.add_child(eye)
+	eye.fov=52
+	eye.position=Vector3(1.48,2.44,6.45)
+	eye.look_at(Vector3(-1.68,1.05,0))
+	eye.current=true
+
+func _track(name):
+	if not has_display or music.stream==clips[name]: return
+	music.stream=clips[name]
+	music.stream.loop=true
+	music.volume_db=-16
+	music.play()
+
+func _effect(name):
+	if not has_display or Time.get_ticks_msec()<effect_clock.get(name,0): return
+	effect_clock[name]=Time.get_ticks_msec()+(40 if name=="kern" else 180)
+	var player=AudioStreamPlayer.new()
+	player.stream=clips[name]
+	player.volume_db=-17 if name in ["plopp","kern"] else -9
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+static func display_locale(choice:String,system:String)->String:
+	var locale=system if choice=="system" else choice
+	return "de" if locale.replace("-","_").get_slice("_",0).to_lower()=="de" else "en"
+
+func _apply_language():
+	TranslationServer.set_locale(display_locale(language,OS.get_locale_language()))
+	get_window().title=tr("Kirschen für Knödel")
+	if mine:
+		for p in mine.roster.values():
+			if p.bot: p.art.get_node("Name").text=p.nickname+tr(" · KI")
+
+func _save_settings(choice:String,show_blood:bool):
+	var options=ConfigFile.new()
+	options.set_value("effekte","blut",show_blood)
+	options.set_value("ui","language",choice)
+	return options.save(OPTIONS)==OK
+
+func set_language(choice:String):
+	if not _save_settings(choice,blood):
+		ui.note("Sprache konnte nicht gespeichert werden.")
+		return
+	language=choice
+	_apply_language()
+	ui.settings()
+
+func toggle_blood():
+	if not _save_settings(language,not blood):
+		ui.note("Einstellungen konnten nicht gespeichert werden.")
+		return
+	blood=not blood
+	if mine: mine.blood=blood
+
+func _pip_sound():
+	var clip=AudioStreamWAV.new()
+	clip.format=AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate=22050
+	var bytes=PackedByteArray()
+	bytes.resize(3200)
+	for i in 1600:
+		var t=i/22050.
+		var chirp=sin(TAU*(109.*t+4.4*(1.-exp(-116.*t))))
+		bytes.encode_s16(i*2,roundi(24500*chirp*exp(-67.*t)))
+	clip.data=bytes
+	return clip
+
+func mute():
+	AudioServer.set_bus_mute(0,not AudioServer.is_bus_mute(0))
+
+func solo():
+	online=false
+	duel=false
+	bots=0
+	humans={1:{"side":0,"ready":true}}
+	launch()
+
+func local_party():
+	online=false
+	_show_lobby({1:{"side":0,"ready":true}},false,1)
+
+func host_lan():
+	state="connecting"
+	room.host_lan()
+
+func join_lan(address:String):
+	state="connecting"
+	ui.connecting()
+	room.join_lan(address.strip_edges())
+
+func host_nostr():
+	state="connecting"
+	ui.connecting()
+	room.start_nostr("")
+
+func join_nostr(invite:String):
+	var token=invite.strip_edges()
+	if not token:
+		ui.note("Füge den Einladungscode des Hosts ein.")
+		return
+	state="connecting"
+	ui.connecting()
+	room.start_nostr(token)
+
+func connect_room(endpoint:String,invite:String):
+	url=endpoint.strip_edges()
+	code=invite.strip_edges().to_upper()
+	state="connecting"
+	ui.connecting()
+	if code=="": room.host(url)
+	else: room.join(url,code)
+
+func _failed(text):
+	var connecting=state in ["connecting","loading"]
+	leave()
+	if connecting: ui.multiplayer_menu()
+	ui.note(text)
+
+func _opened(invite):
+	code=invite
+	online=true
+	humans={1:{"side":0,"ready":true}}
+	lobby_update()
+
+func _joined():
+	online=true
+	_enter.rpc_id(1)
+
+func _disconnected(id):
+	if not multiplayer.is_server(): return
+	catchup.remove(id)
+	sync.forget(id)
+	if not humans.has(id): return
+	humans.erase(id)
+	if state=="room": lobby_update()
+	elif state=="play":
+		for a in arenas:
+			if a.roster.has(id):
+				a.announce(["bot",id])
+		_update_party()
+		ui.note("Ein KI-Spieler übernimmt.")
+
+func _update_party():
+	bots=-humans.size()
+	for a in arenas: bots+=a.roster.size()
+	for id in multiplayer.get_peers():
+		if humans.has(id) and sync._can_send(id):
+			_party.rpc_id(id,humans,bots)
+
+@rpc("authority","reliable")
+func _party(people,npcs):
+	if state=="play" and people.size()<humans.size(): ui.note("Ein KI-Spieler übernimmt.")
+	humans=people
+	bots=npcs
+
+@rpc("any_peer","reliable")
+func _enter():
+	var id=multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or humans.has(id) or catchup.pending.has(id): return
+	if state not in ["room","play"] or humans.size()+catchup.pending.size()>=16:
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+		return
+	if state=="play":
+		# Reserve the team, not a particular bot, until the guest has loaded.
+		var count=[0,0]
+		for h in humans.values(): count[h.side]+=1
+		for job in catchup.pending.values(): count[job.arena.team]+=1
+		catchup.send(id,arenas[1 if duel and count[1]<count[0] else 0])
+		return
+	humans[id]={"side":humans.size()%2 if duel else 0,"ready":false}
+	bots=mini(bots,16-humans.size())
+	lobby_update()
+
+func _expand_team(a,id=0):
+	var index=0
+	for team in arenas: index+=team.roster.size()
+	# Join inside the protected picnic area, away from the original spawn ring.
+	var spot=Vector3(0,0,3.2).rotated(Vector3.UP,index*TAU/16.)
+	spot=a.ground(spot.x,spot.z)+Vector3.UP*.15
+	a.announce(["add_player",id if id else -index-1,id==0,index,spot])
+
+func _admit(id,a):
+	var previous=0
+	for peer in a.roster:
+		if a.roster[peer].bot:
+			previous=peer
+			break
+	if previous:
+		a.announce(["handover",previous,id,a.roster[previous].at])
+	else:
+		_expand_team(a,id)
+		if duel: _expand_team(arenas[1-a.team])
+	humans[id]={"side":a.team,"ready":true}
+	_update_party()
+	_join_live.rpc_id(id,duel,building,remaining,a.wave,a.pit_ready,sync._pack(a))
+
+@rpc("authority","reliable")
+func _join_live(versus,prep,seconds,number,pit_available,sample):
+	if state!="loading" or not mine or not mine.roster.has(multiplayer.get_unique_id()): return
+	catchup.clear()
+	duel=versus
+	building=prep
+	remaining=seconds
+	mine.wave=number
+	mine.lane=(number-1)%3
+	mine.pit_ready=pit_available
+	_play()
+	sync._snapshot(mine.seed_value,sample)
+	_track("wiese" if prep else ("finale" if number==9 else "welle"))
+
+func lobby_update():
+	if online: _show_lobby.rpc(humans,duel,bots)
+	else: _show_lobby(humans,duel,bots)
+
+@rpc("authority","call_local","reliable")
+func _show_lobby(people,versus,npcs):
+	_clear_game()
+	humans=people
+	duel=versus
+	bots=npcs
+	state="room"
+	if humans.has(multiplayer.get_unique_id()):
+		room.joined_lobby()
+		ui.lobby()
+
+func set_mode(versus):
+	if not multiplayer.is_server(): return
+	duel=versus
+	var i=0
+	for id in humans:
+		humans[id].side=i%2 if duel else 0
+		humans[id].ready=id==1
+		i+=1
+	lobby_update()
+
+func set_bots(change):
+	bots=clampi(bots+change,0,16-humans.size())
+	lobby_update()
+
+func ready_lobby():
+	_change.rpc_id(1,false)
+
+func change_side():
+	if multiplayer.is_server():
+		humans[1].side=1-humans[1].side
+		lobby_update()
+	else: _change.rpc_id(1,true)
+
+@rpc("any_peer","reliable")
+func _change(switch):
+	var id=multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and state=="room" and humans.has(id):
+		var h=humans[id]
+		if switch and duel:
+			h.side=1-h.side
+			h.ready=false
+		else: h.ready=not h.ready
+		lobby_update()
+
+func launch():
+	if not multiplayer.is_server(): return
+	if online:
+		for id in multiplayer.get_peers():
+			if not humans.has(id):
+				ui.note("Ein Gast verbindet sich gerade.")
+				return
+	var sides=[{},{}] if duel else [{}]
+	for id in humans:
+		if not humans[id].ready:
+			ui.note("Noch nicht alle sind bereit.")
+			return
+		sides[humans[id].side][id]=false
+	for i in bots:
+		var team=1 if duel and sides[1].size()<sides[0].size() else 0
+		sides[team][-i-1]=true
+	if duel and sides[0].size()!=sides[1].size():
+		ui.note("Gleich große Teams bilden oder KI ergänzen.")
+		return
+	var world_seed=randi_range(1,10000000)
+	if online:
+		_start.rpc(sides,world_seed)
+	else: _start(sides,world_seed)
+	start_wave(1)
+
+@rpc("authority","call_local","reliable")
+func _start(sides,world_seed):
+	_clear_game()
+	_hide_valley()
+	var me=multiplayer.get_unique_id()
+	var order=humans.keys()
+	for i in bots: order.append(-i-1)
+	for i in sides.size():
+		if not multiplayer.is_server() and not sides[i].has(me): continue
+		var a=Arena.new()
+		add_child(a)
+		a.position.x=i*340
+		a.setup(world_seed,i,sides[i],me,multiplayer.is_server(),order)
+		arenas.append(a)
+		if sides[i].has(me): mine=a
+	_play()
+
+func _hide_valley():
+	if is_instance_valid(menu_world):
+		remove_child(menu_world)
+		menu_world.queue_free()
+		menu_world=null
+
+func _play():
+	var me=multiplayer.get_unique_id()
+	mine.blood=blood
+	mine.sound.connect(_effect)
+	sync.bind(arenas)
+	state="play"
+	paused=false
+	score_time=0.
+	opponent=600
+	if has_display:
+		camera=Director.new()
+		mine.add_child(camera)
+		camera.command.connect(sync.action)
+		camera.selected.connect(ui.pick)
+		camera.hint.connect(ui.note)
+		camera.diving.connect(func(wet): AudioServer.set_bus_effect_enabled(0,filter_id,wet))
+		camera.watch(mine,me)
+		ui.game()
+		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	print("KIRSCHTAL_START ",me," ",mine.team," ",mine.roster.size())
+
+func start_wave(number):
+	if online: _phase.rpc(number,true)
+	else: _phase(number,true)
+
+@rpc("authority","call_local","reliable")
+func _phase(number,prep):
+	if state!="play": return
+	building=prep
+	remaining=55. if number==1 else 28.
+	for a in arenas:
+		if prep: a.prepare(number)
+		elif multiplayer.is_server(): a.begin()
+	if prep:
+		_track("wiese")
+		var tips=["V für die Bauansicht · Mit 4 eine Kernmühle platzieren","Siebträger von hinten erwischen","Gräben und Wälle verlängern den Weg","Deckelsegler! Baue einen Schneebesen","Die Sahneschläger heilen ihre Freunde","Eine Rinne lenkt Knödels Riesenkern","Angriff von drei Seiten","Zeit für die letzten Aufwertungen","Tante Einmach · Achte auf das Pfeifen"]
+		if auto_wave: ready_for_wave()
+		ui.note(tips[number-1])
+	else:
+		_track("finale" if number==9 else "welle")
+		_effect("glocke")
+
+func toggle_auto_wave():
+	if mine.wave==9 and not building: return
+	auto_wave=not auto_wave
+	if building: ready_for_wave(auto_wave)
+	if auto_wave:
+		ui.note("Automatisch bereit bei jeder Welle" if online else "Neue Wellen starten sofort")
+	else: ui.note("Baupausen wieder aktiv")
+
+func ready_for_wave(ready=true):
+	if state!="play" or not building: return
+	mine.roster[multiplayer.get_unique_id()].ready=ready
+	if not multiplayer.is_server(): _ready_up.rpc_id(1,mine.wave,ready)
+
+@rpc("any_peer","reliable")
+func _ready_up(wave:int,ready:bool):
+	if not multiplayer.is_server() or state!="play" or not building or wave!=mine.wave: return
+	var id=multiplayer.get_remote_sender_id()
+	for a in arenas:
+		if a.roster.has(id) and not a.roster[id].bot:
+			a.roster[id].ready=ready
+
+@rpc("authority","unreliable_ordered")
+func _score(other):
+	opponent=other
+
+func _progress(dt):
+	var lost=false
+	var ready=true
+	var clear=true
+	score_time-=dt
+	for a in arenas:
+		if a.hp<=0: lost=true
+		if a.waiting>0 or not a.enemies.is_empty(): clear=false
+		for id in a.roster:
+			var p=a.roster[id]
+			if not p.bot and not p.ready: ready=false
+			if duel and score_time<0 and not p.bot:
+				var other=arenas[1-a.team].hp
+				if id==1: opponent=other
+				else: _score.rpc_id(id,other)
+	if score_time<0: score_time=.5
+	if lost or (not building and clear and mine.wave==9):
+		var scores=arenas.map(func(a): return [a.hp,a.defeats])
+		if online: _finish.rpc(scores)
+		else: _finish(scores)
+	elif building:
+		if remaining<=0 or ready:
+			if online: _phase.rpc(mine.wave,false)
+			else: _phase(mine.wave,false)
+	elif clear:
+		start_wave(mine.wave+1)
+
+@rpc("authority","call_local","reliable")
+func _finish(scores):
+	if state in ["connecting","loading"]:
+		_failed("Die Partie ist bereits beendet.")
+		return
+	if online and multiplayer.is_server(): room.lock()
+	catchup.clear()
+	sync.clear()
+	state="end"
+	var own=scores[mine.team]
+	var title="Goldener Löffel!" if own[0]>0 else "Schüssel kaputt"
+	if duel:
+		var other=scores[1-mine.team][0]
+		title="Remis" if other==own[0] else ("Team gewinnt!" if own[0]>other else "Team verliert")
+	if has_display:
+		var eye=Camera3D.new()
+		mine.add_child(eye)
+		eye.position=Vector3(1.48,2.44,6.45)
+		eye.fov=52
+		eye.look_at(mine.to_global(Vector3(-1.68,1.05,0)))
+		eye.current=true
+		AudioServer.set_bus_effect_enabled(0,filter_id,false)
+		camera.hide_preview()
+		camera.hands.hide()
+		mine.finale(own[0]>0)
+	_track("wiese")
+	_effect("glocke" if own[0]>0 else "krach")
+	ui.result(title,tr("Welle %d   ·   Diebe erwischt %d\nSchüssel noch bei %d von 600")%[mine.wave,own[1],own[0]])
+	print("KIRSCHTAL_END ",scores)
+
+func replay():
+	if online:
+		for id in humans: humans[id].ready=id==1
+		room.unlock()
+		lobby_update()
+	elif bots>0: lobby_update()
+	else: solo()
+
+func _clear_game():
+	catchup.clear()
+	auto_wave=false
+	if filter_id>=0: AudioServer.set_bus_effect_enabled(0,filter_id,false)
+	sync.clear()
+	for a in arenas:
+		remove_child(a)
+		a.queue_free()
+	arenas.clear()
+	mine=null
+	camera=null
+	paused=false
+
+func leave():
+	state="home"
+	room.leave()
+	online=false
+	duel=false
+	bots=0
+	humans.clear()
+	_clear_game()
+	if has_display and not is_instance_valid(menu_world): _show_valley()
+	ui.home()
+
+func resume():
+	if not online:
+		for a in arenas: a.process_mode=Node.PROCESS_MODE_INHERIT
+	paused=false
+	ui.game()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if camera.overhead else Input.MOUSE_MODE_CAPTURED
+
+func _unhandled_input(event):
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_M: mute()
+		if event.keycode==KEY_ESCAPE:
+			if state=="play":
+				if paused: resume()
+				else:
+					paused=true
+					if not online:
+						for a in arenas: a.process_mode=Node.PROCESS_MODE_DISABLED
+					camera.player.move=Vector3.ZERO
+					camera.cancel_stroke()
+					ui.menu_pause()
+			else: leave()
+			return
+		if state=="play" and not paused:
+			if event.keycode in [KEY_ENTER,KEY_KP_ENTER]: ready_for_wave()
+			if event.physical_keycode==KEY_T: toggle_auto_wave()
+	if state=="play" and not paused:
+		camera.handle(event)
+
+func _physics_process(dt):
+	if state!="play" or (paused and not online): return
+	if building: remaining=maxf(0.,remaining-dt)
+	if has_display:
+		if not paused: camera.update(dt)
+		var p=camera.player
+		sync.input_move(p.move,p.yaw,p.jump)
+		if not multiplayer.is_server(): mine.walk(p,dt)
+	for a in arenas: a.tick(dt)
+	if multiplayer.is_server(): _progress(dt)
+
+func _process(dt):
+	if not has_display: return
+	if state=="play" and (not paused or online):
+		mine.render(dt,multiplayer.get_unique_id())
+	if is_instance_valid(menu_world):
+		menu_world.render(dt,1)
+		menu_world.age+=dt
+	if not paused: ui.update(dt)

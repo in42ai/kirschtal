@@ -1,0 +1,24 @@
+#!/bin/sh
+# Export the x86-64 releases after scripts/cross-build.
+set -eu
+cd "$(dirname "$0")/.."
+python3 art/audio.py --check
+mkdir -p .tools/templates build/linux-x86_64 build/windows-x86_64
+unzip -joq .tools/templates.tpz templates/linux_release.x86_64 \
+    templates/windows_release_x86_64.exe -d .tools/templates
+for ext in so dll; do
+    test -s "game/terrain/bin/libkirschtal.$ext" || {
+        echo "Missing libkirschtal.$ext. Run scripts/cross-build first." >&2
+        exit 1
+    }
+done
+scripts/godot --headless --import
+scripts/licenses
+scripts/godot --headless --export-release Linux
+scripts/godot --headless --export-release Windows
+for platform in linux windows; do
+    folder="build/$platform-x86_64"
+    mkdir -p "$folder/licenses"
+    cp build/licenses/LICENSE.* "$folder/licenses/"
+    (cd "$folder" && zip -qFSr "../Kirschtal-$platform-x86_64.zip" .)
+done

@@ -1,0 +1,19 @@
+Quellcode der WebRTC-Erweiterung
+
+Das Spiel verwendet die unveränderte Godot-Erweiterung WebRTC Native
+1.2.2-stable. Die folgenden Links führen zum jeweiligen Quellcode.
+Auf GitHub kannst du ihn über „Code“ und „Download ZIP“ herunterladen.
+Die beiden MPL-Bibliotheken sind eigene Git-Submodule und daher separat
+verlinkt.
+
+WebRTC Native 1.2.2-stable (MIT, siehe LICENSE.webrtc-native)
+https://github.com/godotengine/webrtc-native/tree/62135fc034cbdc5aee177136e526e3ead3cc563a
+
+libdatachannel 0.24.6 (Mozilla Public License 2.0, siehe LICENSE.libdatachannel)
+https://github.com/paullouisageneau/libdatachannel/tree/6b1e2e620f1e37f0eafeee702eaea0043cb305fd
+
+libjuice 1.7.4 (Mozilla Public License 2.0, siehe LICENSE.libjuice)
+https://github.com/paullouisageneau/libjuice/tree/b89c792e3612faf2f12cf35bcc56857313a06be3
+
+Diese Hinweise gelten für die genannten Bibliotheken. Sie räumen keine
+Rechte am übrigen Spiel oder seinen Inhalten ein.

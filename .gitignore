@@ -1,0 +1,16 @@
+/old/
+/.tools/
+/build/
+/game/.godot/
+/game/addons/webrtc_native/
+/game/terrain/bin/
+/game/audio/*.mp3
+/game/audio/*.mp3.import
+/game/i18n/*.translation
+.env
+.env.*
+*.key
+*.pem
+.playwright-cli/
+.DS_Store
+__pycache__/

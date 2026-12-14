@@ -1,0 +1,181 @@
+#include "routes.h"
+
+#include <algorithm>
+#include <cmath>
+#include <queue>
+
+using namespace godot;
+
+void Routes::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("set_bridge_sections", "mask"), &Routes::set_bridge_sections);
+    ClassDB::bind_method(D_METHOD("set_brush", "center", "radius", "add"), &Routes::set_brush);
+    ClassDB::bind_method(D_METHOD("set_lanes", "lanes"), &Routes::set_lanes);
+    ClassDB::bind_method(D_METHOD("rebuild", "land", "obstacles", "bridge"), &Routes::rebuild);
+    ClassDB::bind_method(D_METHOD("on_road", "pos"), &Routes::on_road);
+    ClassDB::bind_method(D_METHOD("step", "pos"), &Routes::step);
+    ClassDB::bind_method(D_METHOD("path", "pos"), &Routes::path);
+}
+
+// Bake the same polylines as the ground shader once. A shortcut across the
+// grass is allowed, but a diversion along the smooth road costs less time.
+void Routes::set_lanes(Array lanes) {
+    road_cost.fill(168);
+    for (int l = 0; l < lanes.size(); ++l) {
+        Array lane = lanes[l];
+        for (int i = 1; i < lane.size(); ++i) {
+            Vector2 a = lane[i-1], b = lane[i];
+            int samples = std::max(1, int(std::ceil(a.distance_to(b) * 2)));
+            for (int j = 0; j <= samples; ++j) {
+                Vector2 p = a.lerp(b, float(j) / samples);
+                int x0 = int(std::round(p.x)) + ORIGIN, z0 = int(std::round(p.y)) + ORIGIN;
+                for (int z = std::max(0,z0-3); z <= std::min(N-1,z0+3); ++z) {
+                    for (int x = std::max(0,x0-3); x <= std::min(N-1,x0+3); ++x) {
+                        auto &cost = road_cost[z*N + x];
+                        float d = Vector2(x-ORIGIN,z-ORIGIN).distance_to(p);
+                        cost = std::min<int>(cost, int(24 * d * d));
+                    }
+                }
+            }
+        }
+    }
+}
+
+void Routes::set_brush(Vector3 center, float radius, bool add) {
+    brush_position = center;
+    brush_radius = radius;
+    brush_add = add;
+}
+
+int Routes::near_node(Vector3 pos) const {
+    int col = std::clamp(int(std::round(pos.x)) + ORIGIN, 0, N - 1)
+            + std::clamp(int(std::round(pos.z)) + ORIGIN, 0, N - 1) * N;
+    int best = first[col];
+    for (int i = best + 1; i < first[col + 1]; ++i) {
+        if (std::abs(nodes[i].pos.y - pos.y) < std::abs(nodes[best].pos.y - pos.y)) best = i;
+    }
+    return best;
+}
+
+void Routes::rebuild(Ref<Voxels> land, PackedVector3Array obstacles, bool bridge) {
+    ERR_FAIL_COND(land.is_null() || obstacles.size() % 2);
+    if (brush_radius > 0) {
+        // Reuse storage between previews. Running the real edit on an isolated
+        // snapshot also predicts collapse when a player cuts the last support.
+        if (preview.is_null()) preview.instantiate();
+        preview->copy_field(*land.ptr());
+        preview->edit(brush_position, brush_radius, brush_add, false);
+        land = preview;
+        brush_radius = 0;
+    }
+    nodes.clear();
+    nodes.reserve(N * N + 128);
+    for (int col = 0; col < N * N; ++col) {
+        first[col] = int(nodes.size());
+        const int x = col % N - ORIGIN, z = col / N - ORIGIN;
+        // Interpolate density crossings directly on the half-metre sample lattice.
+        const int u = 128 + x * 2, v = 128 + z * 2;
+        float floor = -10;
+        int prev = land->density(u, 0, v);
+        for (int i = 1; i <= 96; ++i) {
+            int value = land->density(u, i, v);
+            if ((prev >= 0) != (value >= 0)) {
+                float y = (i - 1 + float(prev) / (prev - value)) * 0.5f - 10;
+                if (prev >= 0) floor = y;
+                else if (y - floor >= 1.65f) nodes.push_back({Vector3(x, floor, z), y});
+            }
+            prev = value;
+        }
+        // The bank landings at ±9 stay in place when individual strips fall.
+        if (bridge && std::abs(x) <= 9 && std::abs(z + 30) <= 2 &&
+                (std::abs(x) == 9 || (bridge_sections & (1 << (x + 8))))) {
+            if (floor + 1.65f <= 8) nodes.push_back({Vector3(x, floor, z), 8});
+            floor = std::max(floor, 9.0f);
+        }
+        nodes.push_back({Vector3(x, floor, z), 100});
+    }
+    first[N*N] = int(nodes.size());
+    // Each pair is a centre and half extents. Only mark nodes inside this volume.
+    for (int i = 0; i < obstacles.size(); i += 2) {
+        Vector3 p = obstacles[i], r = obstacles[i+1] + Vector3(.35f, 0, .35f);
+        for (int z = std::max(-ORIGIN, int(ceil(p.z - r.z))); z <= std::min(float(ORIGIN), p.z + r.z); z++) {
+            for (int x = std::max(-ORIGIN, int(ceil(p.x - r.x))); x <= std::min(float(ORIGIN), p.x + r.x); x++) {
+                int col = (z + ORIGIN) * N + x + ORIGIN;
+                for (int j = first[col]; j < first[col + 1]; j++) {
+                    if (nodes[j].pos.y < p.y + r.y && nodes[j].pos.y + 1.65f > p.y - r.y)
+                        nodes[j].block = i / 2;
+                }
+            }
+        }
+    }
+
+    // Work always dominates distance, even for a maze spanning the whole map.
+    using Entry = std::pair<int64_t, int>;
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> queue;
+    int goal = near_node(Vector3());
+    nodes[goal].cost = 0;
+    queue.emplace(0, goal);
+    while (!queue.empty()) {
+        auto [cost, index] = queue.top();
+        queue.pop();
+        const auto &to = nodes[index];
+        if (to.cost != cost) continue;
+        int x = int(to.pos.x) + ORIGIN, z = int(to.pos.z) + ORIGIN;
+        for (int d : {-1, 1, -N, N}) {
+            if ((d == -1 && x == 0) || (d == 1 && x == N-1)) continue;
+            int col = z*N + x + d;
+            if (col < 0 || col >= N*N) continue;
+            for (int j = first[col]; j < first[col+1]; ++j) {
+                auto &from = nodes[j];
+                if (from.cost <= cost) continue;
+                float rise = to.pos.y - from.pos.y;
+                // Don't route through a roof while the same passage continues
+                // on the next column. Dig a ramp from the end of the passage.
+                if (from.ceiling <= to.pos.y && index>first[z*N+x] && nodes[index-1].pos.y<from.ceiling) continue;
+                if (to.ceiling <= from.pos.y && j>first[col] && nodes[j-1].pos.y<to.ceiling) continue;
+                float headroom = std::min(from.ceiling, to.ceiling) - std::max(from.pos.y, to.pos.y);
+                int work = std::max(0, int(ceil((std::abs(rise) - .88f)*4)));
+                if (headroom < 1.65f) work += int(ceil((1.65f-headroom)*4));
+                // The one-metre graph must not step across a half-metre wall
+                // or through a roof between the graph nodes.
+                int mx = 128 + int(from.pos.x + to.pos.x);
+                int mz = 128 + int(from.pos.z + to.pos.z);
+                int feet = int(std::ceil(20 + from.pos.y + to.pos.y + 1.15f));
+                for (int y = feet; y <= std::min(feet+2, 96); ++y) {
+                    if (land->density(mx,y,mz) >= 0) ++work;
+                }
+                if (to.block >= 0) work += 8;
+                int64_t total = cost + (int64_t(work) << 32) + 10 + road_cost[col] + int(4*std::abs(rise));
+                if (total >= from.cost) continue;
+                from.cost = total;
+                from.next = index;
+                from.work = work;
+                queue.emplace(total, j);
+            }
+        }
+    }
+}
+
+bool Routes::on_road(Vector3 pos) const {
+    int x = std::clamp(int(std::round(pos.x)) + ORIGIN, 0, N - 1);
+    int z = std::clamp(int(std::round(pos.z)) + ORIGIN, 0, N - 1);
+    return road_cost[z*N + x] < 72;
+}
+
+// w = 0 for walking, -1 for digging, or the one-based index of an obstruction.
+Vector4 Routes::step(Vector3 pos) const {
+    ERR_FAIL_COND_V(nodes.empty(), Vector4());
+    const auto &from = nodes[near_node(pos)];
+    if (from.next < 0) return Vector4();
+    const auto &to = nodes[from.next];
+    return Vector4(to.pos.x, to.pos.y, to.pos.z, to.block >= 0 ? to.block + 1 : (from.work ? -1 : 0));
+}
+
+PackedVector3Array Routes::path(Vector3 pos) const {
+    PackedVector3Array points;
+    ERR_FAIL_COND_V(nodes.empty(), points);
+    for (int i = near_node(pos); i >= 0; i = nodes[i].next) {
+        points.push_back(nodes[i].pos);
+        if (nodes[i].work) break;
+    }
+    return points;
+}

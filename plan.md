@@ -1,0 +1,175 @@
+# Kirschen für Knödel
+
+**Spiel- und Entwicklungsplan · 12. Dezember 2026**
+
+Zum Spielen und zum Stand der Tests siehe [Startanleitung](README.md). Der Plan beschreibt auch Gestaltungsziele, die über die erste spielbare Fassung hinausgehen.
+
+Auf einer Streuobstwiese sitzt Knödel, eine kugelrunde Bulldogge, in einem viel zu kleinen Campingstuhl. Er isst in aller Ruhe die Preiskirschen des Dorffests. Schon rücken die ersten Marmeladendiebe mit Teelöffeln an. **Bis zu 16 Leute verteidigen Knödels Schüssel, indem sie die Landschaft selbst zur Falle machen.**
+
+Ihr grabt eine Haarnadelkurve, schüttet mit dem Aushub den Innenwall auf und stellt einen Turm an die Kehre. Die Diebe müssen zweimal an ihm vorbei. Dann reißt eine Explosion den Wall auf. Eine Person rennt mit der Schaufel zur Lücke, eine zweite lenkt aus der Vogelperspektive den Ansturm um. Knödel spuckt einen riesigen Kirschkern in die Rinne. Er rollt bergab und kegelt die ganze Kolonne um.
+
+## Eine Partie
+
+- **Lobby.** Der Host teilt im Heimnetz seine lokale IP und im Internet einen privaten Nostr-Einladungscode. Es gibt insgesamt 16 Plätze inklusive Host. Freie Plätze bleiben leer oder werden auf Wunsch mit KI besetzt. Solo läuft dieselbe Simulation lokal.
+- **Koop.** Alle verteidigen eine Schüssel. Anzahl und Zusammensetzung der Angreifer richten sich nach den besetzten Plätzen. Größere Gruppen müssen mehrere angekündigte Anmarschwege gleichzeitig halten.
+- **Teamduell.** Zwei gleich große Teams mit je bis zu acht Plätzen spielen auf spiegelgleichen Hälften derselben Wiese. Jedes hat seinen eigenen Knödel und Baugrund. Beide erhalten zeitgleich dieselben Wellen. Niemand darf drüben eingreifen. Zerbricht eine Schüssel, gewinnt die Gegenseite. Halten beide bis zum Ende, entscheidet die restliche Haltbarkeit. Gleichstand oder gleichzeitiger Bruch zählen als Remis.
+- **Neun Wellen in etwa 20 Minuten** sind das Ziel für eine Partie. Vor jeder Welle zeigen Spuren die Angriffsrichtungen und Symbole die Gegnertypen. Die Bauzeit endet per Countdown oder sobald alle Menschen bereit sind. Gebaut wird auch im Gefecht. Erst wenn auf allen Spielfeldern der letzte Dieb besiegt ist, beginnt die nächste Baupause.
+- **Sieg und Niederlage.** Diebe schlagen Stücke aus der Schüssel. Bei null Haltbarkeit zerbricht sie und Knödel klappt wortlos den Campingstuhl zusammen. Nach der neunten überstandenen Welle gibt es den goldenen Löffel. Danach folgen Auswertung und Revanche mit neuer Geländeverteilung.
+
+## Was jeder im Team tun kann
+
+**Am Boden** läuft, springt und gräbt man in der Egoansicht, vertreibt Diebe mit Apfelwirbel, Bowling-Eiern oder Obstpflücker und hilft umgekippten Mitspielern wieder auf. Wer allein liegt, kommt nach kurzer Pause am Ziel zurück. Pings markieren eine Baustelle, einen Durchbruch oder einen Hilferuf.
+
+Der Apfelwirbel kann mit unbegrenzt vielen Kernen eine ganze Reihe Diebe abfangen. Geht ein Kern daneben, gräbt er eine kleine Mulde oder beschädigt einen Teil der Kulisse. Mit der rechten Maustaste fließt gesammelte Erde zurück ins Gelände. Bowling-Eier rollen über den Boden, prallen ab und platzen in der Gruppe. Knödels großer Kirschkern bleibt eine eigene Aktion pro Welle.
+
+Schürzenfarben, Hüte und Namen unterscheiden alle 16 Plätze. In der Egoansicht sieht man die eigenen Hände, das aktuelle Werkzeug und beim Blick nach unten die Stiefel. Am Hang wiegen sich Mohn, Kornblumen und Margeriten in unregelmäßigen Böen. Treffer auf die Vögel lösen ein Feuerwerk aus. Im standardmäßig aktiven Blutmodus fließt Blut bergab und schwappt in Mulden nach. Schritte erzeugen Wellen und hinterlassen Spuren. Jeder Spieler kann den Effekt lokal abschalten. Die Spielregeln bleiben gleich.
+
+**Von oben** lässt sich jederzeit mit einer Taste in eine dreh- und zoombare Bauansicht wechseln. Die Figur bleibt angreifbar. In beiden Ansichten gelten dieselben Baukosten und Platzierungsregeln. Vor dem Bestätigen sieht man die Form des Walls, den voraussichtlichen Laufweg, die Reichweite eines Turms und gefährdete Fundamente. Ein Symbol erklärt, warum eine Platzierung scheitert.
+
+**Erde und Festmarken.** Wer die Maustaste hält und die Schaufel zieht, gräbt eine Rinne. Nur der tatsächliche Aushub wandert in den eigenen Erdvorrat. Beim Aufschütten verschmelzen die Erdklumpen zu einem Wall. Türme, Aufwertungen und Schüsselreparaturen kosten Festmarken. Jedes Teammitglied bekommt ein eigenes Startbudget und nach jeder abgeschlossenen Welle denselben Zuschuss. Nur der Eigentümer verkauft seinen Turm.
+
+**KI-Mitspieler** reagieren auf Pings, decken freie Zugänge ab, platzieren und verbessern Türme, reparieren die Schüssel und helfen Gestürzten. Sie handeln auf dem Host mit denselben Kosten und Baugrenzen. Einen bestehenden Weg dürfen sie nur nach einer Prüfung der neuen Route verändern.
+
+## Die Landschaft ist das Spielfeld
+
+### Erste Karte · Das Kirschtal
+
+![Blick auf Knödels Festwiese zwischen Bergdorf, Steinbrücke und terrassierten Kirschgärten](konzept/kirschtal.png)
+
+*Konzeptbild für Landschaft, Licht und Materialien. Die Perspektive zeigt einen Ausschnitt der Karte. Die Größenverhältnisse stimmen wir im spielbaren Gelände ab.* [Bildprompt](konzept/kirschtal.prompt.txt)
+
+Knödels Festwiese liegt in einem Talkessel. Vom Glockenturm sieht man über die Dächer bis zum gegenüberliegenden Aussichtsturm. Auf dem Weg hinunter verschwindet die Wiese für einen Moment hinter einer Kuppe. An der nächsten Kehre tauchen die roten Wimpel über Knödels Stuhl wieder auf. Die fernen Gipfel bilden die Kulisse. Im spielbaren Tal selbst liegen zwischen Wiese und Pass rund 30 Höhenmeter.
+
+| Zugang zur Festwiese | Landschaft und Orientierung | Taktische Entscheidung |
+|---|---|---|
+| Links durch die Glockengasse | Fachwerkhäuser mit Ziegeldächern, Backstube, Marktstände und ein schlanker Glockenturm säumen eine enge Pflasterstraße. | Die Gasse bündelt die Diebe. Wer eine Scheune abreißt, schafft Platz für einen Turm und öffnet zugleich einen Durchgang durch den Hof. |
+| Geradeaus durch den Hohlweg | Zwischen moosigen Felswänden führt ein alter Karrenweg unter einer steinernen Bogenbrücke hindurch. | Von der Brücke lässt sich der Eingang überwachen. Bricht sie ein, verliert die obere Straße ihre Verbindung. Unten müssen die Diebe einen Weg um oder durch die Trümmer finden. |
+| Rechts durch die Kirschgärten | Die Passstraße führt oben über die Brücke und fällt in Serpentinen zwischen Trockenmauern, Obstterrassen und einem hölzernen Aussichtsturm ab. | Eine Terrasse bietet freie Sicht auf mehrere Kehren. Wer die Kurven zu einer Rinne verbindet, baut eine lange Bahn fürs Kernkegeln, riskiert aber eine Abkürzung für die Diebe. |
+
+Die Hauptformen, Straßen, Sichtachsen und Bauflächen werden von Hand entworfen. Ein Startwert variiert Nebenpfade, Baumgruppen und kleinere Geländefalten in festgelegten Bereichen. Jeder Eingang hat anfangs einen begehbaren Weg zum Ziel. Im Teamduell werden auch die Varianten gespiegelt. An jeder Route bleiben zusammenhängende Flächen für eigene Labyrinthe frei.
+
+### Der Mühlbach und der Badesee
+
+Südöstlich der Festwiese stürzt der Mühlbach über einen moosigen Felsvorsprung. Am Wasserrad vorbei fließt er in den Badesee. Dort stehen Weiden und Birken. Zwischen Schilf und Seerosen ziehen kleine Fische ihre Kreise. Am flachen Westufer kann man aus dem knapp über fünf Meter tiefen See wieder an Land laufen.
+
+- Figuren schwimmen selbstständig an der Oberfläche. Umschalt taucht ab, die Leertaste bringt sie wieder hoch. Unter Wasser verändern sich Licht, Sichtweite und Klang. Die Baukamera behält freie Sicht.
+- Der Wasserspiegel liegt einen Meter unter der Festwiese. Alle auf dieser Höhe offenen, mit der Quelle verbundenen Flächen füllen sich. Ein Damm kann den Zufluss unterbrechen und den abgetrennten Bereich trockenlegen. Das Wasserrad hält an, wenn der Bach am Rad trockenfällt.
+- Geflutete Gräben bremsen Bodendiebe um 28 %. Diebe können sich weiter aus Gruben befreien. Türme brauchen ein trockenes Fundament.
+- Für die Synchronisierung reicht der veränderte Boden. Alle Teilnehmer bestimmen die Wasserfläche auf demselben Halbmeter-Raster. Der Pegel ist fest, die Wirkung von Durchstich und Damm sofort sichtbar. Strömung und Wasserfall sind optische Effekte. Eine Simulation von Wassermengen, Druck und langsamer Ausbreitung ist nicht vorgesehen.
+
+### Was beim Graben und Bauen passiert
+
+| Aktion | Folge im Spiel |
+|---|---|
+| Einsturz auslösen oder verhindern | Tragende Eckpfosten, Brückensteine und Baumstämme lassen sich gezielt beschädigen. Eine überlastete Höhlendecke bekommt Risse. Mit **B** kannst du sie innerhalb von vier Sekunden abstützen. |
+| Schaufel ziehen oder Erde auftragen | Runde Pinsel formen Gräben, Wälle, Rampen und Überhänge. Der Boden bleibt von Welle zu Welle verändert. |
+| Etwas explodiert | Es entsteht ein begehbarer Krater. Auch eigene Wälle, Bäume und Turmfundamente können dabei verloren gehen. |
+| Etwas untergraben | Abgetrennte Erdmassen zerbröseln. Türme, Hütten und Bäume kippen bei fehlendem Halt und geben ihren Platz wieder frei. |
+| **Kernkegeln** auslösen | Pro Team und Welle gibt es einen Riesenkern. Wer ihn zuerst abruft, markiert den Aufsetzpunkt für Knödels Spuckwurf. Ab dann bestimmen Gefälle und Wände den Lauf. Ein schlecht geformtes Loch schluckt ihn. |
+
+Alle festen Spielobjekte lassen sich beschädigen und zerstören. Knödel ist das Maskottchen, seine Schüssel das zerstörbare Ziel. Die kleine Standfläche des Ziels, die Eintrittsflächen, der unterste Fels und die Kartengrenze bleiben fest. Wo eine Figur steht, lässt sich keine Erde platzieren. Spieler können sich mit der Schaufel selbst einen Ausstieg aus einer Grube formen.
+
+### Wann die Diebe wütend werden
+
+1. **Ein offener Weg gewinnt immer.** Bodenläufer folgen auch einer langen Serpentine. Gedränge, Luftlinie und ein bloß langsamer Weg lösen keine Wut aus.
+2. **Erst bei vollständiger Trennung** sucht die eingeschlossene Gruppe den Weg mit der geringsten nötigen Arbeit bis zum Ziel. Ein dünner Abschnitt etwas weiter weg kann günstiger sein als der dicke Wall direkt vor ihnen. Die Bauansicht zeigt die erwartete Bresche schon beim Planen.
+3. **Zwei Sekunden lang klappern die Löffel.** Dann schaufelt der Trupp gemeinsam eine bleibende Rampe aus dem Kessel, trägt Erde ab oder zerlegt den versperrenden Gegenstand. Nach jeder Änderung prüft er den Weg erneut. Durch wiederholtes Zuschütten lässt sich die Warnzeit derselben Gruppe nicht neu starten.
+4. **Die Falle lässt sich umdrehen.** Lasst bewusst eine dünne Stelle am oberen Ende einer abschüssigen Rinne. Die Diebe graben euch die letzte Kurve ihrer eigenen Kegelbahn. Wer daneben einen Turm auf den Wall setzt, riskiert dabei dessen Fundament.
+
+## Gegner, Türme und Wellen
+
+| Wellen | Neue Gefahr | Was dagegen hilft |
+|---|---|---|
+| 1–3 | **Löffelfüße** rennen in Reihen. **Siebträger** decken die Vorderseite mit einem Nudelsieb. | Die **Kernmühle** trifft einzelne Diebe schnell. An einer Kehre erwischt sie auch den ungeschützten Rücken. Der **Geleekocher** bremst ganze Gruppen. |
+| 4–6 | **Deckelsegler** fliegen über Gräben. **Sahneschläger** flicken angeschlagene Diebe in ihrer Nähe. | Der **Schneebesen** fegt die Luft frei. Vom Boden aus lassen sich die Helfer gezielt aus der Gruppe holen. |
+| 7–9 | Gemischte Angriffe aus mehreren Richtungen. Im Finale walzt **Tante Einmach**, ein wandelnder Einkochtopf, nach lautem Pfeifen eine markierte Schneise durch die Verteidigung. | Der **Brausekessel** sprengt Krater unter dichten Gruppen. Wer ihn zu nah am Wall einsetzt, öffnet den Dieben eine Abkürzung. |
+
+Jeder Turm erhält eine sichtbare Aufwertung seiner Spezialität. Vor einer neuen Gefahr zeigt die Vorschau, was sie umgeht und welches Werkzeug hilft. Die erste Baupause führt direkt am ersten Zugang durch Graben, Aufschütten und Turmsetzen.
+
+## Gestaltung und Produktion
+
+**Handgeformtes Kirschfest.** Warmes Nachmittagslicht fällt auf Ziegeldächer und cremefarbene Emaille. Kirschrotes Karo markiert den Festplatz. Die tiefvioletten Diebe heben sich vom Gras ab. Aus der Höhe erkennt man sie an Sieb, Löffel oder Deckelflügeln.
+
+- **Bewuchs nach Standort.** Auf der Festwiese wachsen kurzes Gras, Klee und Gänseblümchen. An den Wegrändern stehen hohe Gräser und Wildblumen. Knorrige Kirschbäume tragen schwere Fruchtbüschel. In den schattigen Felsspalten wachsen Farne, am Kamm stehen dunkle Tannen in unregelmäßigen Gruppen. Wind bewegt Halme, Kronen und Wimpel.
+- **Spuren im Boden.** Karrenräder haben Furchen in den Lehm gedrückt. Zwischen Pflastersteinen wächst Unkraut. Beim Graben bricht die Grasnarbe auf und legt Wurzeln, rötlichen Ton und steinige Schichten frei. Straßenbelag und Bewuchs verschwinden genau dort, wo der Boden wegbricht. Frischer Aushub bleibt als solcher erkennbar. Die Erdwälle gehen weich ineinander über, ohne sichtbares Bauraster.
+- **Sicht aus beiden Kameras.** Baumkronen, Dächer und Brückenbögen, die in der Bauansicht den anvisierten Boden verdecken, werden lokal ausgeblendet. Unter der Brücke zeigt die Vorschau eindeutig, auf welcher Ebene gebaut wird. Hohe Wälle verdecken weder Warnzeichen noch die markierte Route.
+
+- Alle Figuren, Türme, Pflanzen, Requisiten, Icons, Materialien und Effekte entstehen neu. Blender-Skripte erzeugen die Modelle und exportieren sie als GLB. Eigene generierte Texturen und Shader ergänzen sie. Jeden Entwurf aus mehreren Winkeln und im Spiel aus beiden Kameras prüfen. Kurze Bewegungen wie Kauen, Schaufeln und das Pfeifen vor dem Angriff vermitteln den Spielzustand.
+- Eigene Geräusche und Musik für Baupause, Ansturm und Finale mit ElevenLabs erstellen und lokal abmischen. Das Löffelklappern bleibt über der Musik hörbar und bekommt ein sichtbares Signal. Nur das Produktionswerkzeug liest den Schlüssel aus der privaten `~/.env`. Das Spiel enthält fertiges Audio und braucht keinen API-Zugriff. [Geräusche](https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert) · [Musik](https://elevenlabs.io/docs/api-reference/music/compose/)
+
+## Technischer Plan
+
+**Godot für Desktop.** Spielregeln, Kameras, Bedienung und Lobby in GDScript. Die rechenintensiven Arbeiten an Voxeln, Oberfläche und Wegfeldern laufen in einer eigenen C++-Erweiterung über [godot-cpp](https://github.com/godotengine/godot-cpp/releases/latest). So können wir die offizielle Engine und ihre [Kommandozeilenwerkzeuge](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html) für automatisierte Tests und Exporte verwenden. Das neue Godot-Projekt liegt später in `game/`. Dadurch bleibt das Archiv auch beim Asset-Import außerhalb des Spiels.
+
+### Boden und Wege
+
+- Pro Spielfeld zunächst 128 × 128 × 48 Meter mit 50 cm Abstand zwischen den Dichtewerten. Die Höhe umfasst 10 Meter unter der Festwiese, 30 Meter bis zum Pass und 8 Meter für Aufschüttungen darüber. Das sind rund 12,2 MiB Rohdaten bei 16 Bit je Wert, zuzüglich Geometrie, Kollision und Wegdaten. Das volle 3D-Feld erlaubt Unterhöhlungen und mehrere begehbare Flächen übereinander. Ein einfacheres [Höhenfeld](https://docs.godotengine.org/en/stable/classes/class_heightmapshape3d.html) würde diese Möglichkeit ausschließen.
+- Wandfelder, Eckpfosten, Dachsegmente, Äste und Stammabschnitte besitzen eigene Kollisionsformen. Sobald ein Bauteil seinen Halt verliert, bewegt es sich auf dem Host als physikalischer Körper. Die Gäste erhalten die Flugbahn über die laufenden Zustandsmeldungen, Bruch und Endlage über geordnete Ereignisse. Ruhende Trümmer gehen in die Wegfindung ein. Abgetrennte Erde landet als erneut grabbares Material.
+- Gras und kleine Pflanzen werden abschnittsweise gemeinsam gezeichnet, entfernte Baumgruppen und Gebäude mit vereinfachten Modellen. Der Host gleicht zerstörbare Bäume, Gebäude, Brückenteile und blockierende Trümmer zwischen den Spielern ab. Einzelne Halme und fliegende Blätter bleiben lokal.
+- Die Oberfläche entsteht mit **Surface Nets** aus den Übergängen zwischen Erde und Luft. Nach einer Änderung nur betroffene Abschnitte samt Rändern neu berechnen. Arbeits-Threads berechnen Daten, der Hauptthread übernimmt passende Versionen von Geometrie und Bodenkollision zusammen. Veraltete Ergebnisse dürfen neuere Änderungen nie überschreiben. [Godot zu Threads](https://docs.godotengine.org/en/stable/tutorials/performance/thread_safe_apis.html) · [Kollision für Gelände](https://docs.godotengine.org/en/stable/classes/class_concavepolygonshape3d.html)
+- Aus den tatsächlichen begehbaren Flächen entsteht ein Wegenetz mit Platzbedarf, Steigung und Kopffreiheit. Der Host berechnet vom Ziel rückwärts ein gemeinsames Wegfeld je Bewegungsprofil. Bei abgeschnittenen Flächen berücksichtigt er zusätzlich die Arbeit für Rampen und Durchbrüche. Zuerst zählt diese Arbeit, bei Gleichstand die Laufzeit. Getrennt liegende Etagen bleiben getrennt. Auch bei ununterbrochenem Bauen wird regelmäßig neu gerechnet.
+
+### Multiplayer ohne dedizierten Spielserver
+
+Im vertrauten Heimnetz verbindet sich jeder Gast direkt per ENet mit der privaten IPv4-Adresse des Hosts auf UDP-Port 28763. Die Lobby zeigt die verfügbaren Adressen samt Netzwerkadapter an. LAN und Internet teilen sich Lobby, Spielregeln und Synchronisierung.
+
+1. **Raum öffnen und Code teilen.** Über mehrere öffentliche Nostr-Relays vermitteln kurzlebige, signierte Nachrichten den Verbindungsaufbau. Die Verbindungsdaten werden für jedes Paar aus Gast und Host verschlüsselt. Mit [Godots WebRTC](https://docs.godotengine.org/en/stable/tutorials/networking/webrtc.html) und der [offiziellen Desktop-Erweiterung](https://github.com/godotengine/webrtc-native/releases/tag/1.2.2-stable) verbindet sich jeder Gast ausschließlich mit dem Host. Bei 16 Menschen sind das [15 Verbindungen](https://docs.godotengine.org/en/stable/classes/class_webrtcmultiplayerpeer.html). KI benötigt keine Leitung.
+2. **Verbindungsweg.** ICE prüft automatisch direkte Wege mit STUN und den Weg über ein [TURN-Relay](https://webrtc.org/getting-started/turn-server). Sind weder ein direkter Weg noch ein Relay verfügbar, scheitert der Beitritt. Für Gruppen mit eigener Infrastruktur steht der private Raumdienst mit coturn und zeitlich begrenzten Zugangsdaten zur Verfügung.
+3. **Entscheidungen beim Host.** Gäste senden Eingaben. Der Host prüft Teamgebiet, Reichweite, Kosten und Platz, entscheidet über Treffer und berechnet KI, Rollbewegung des Kerns und Zerstörung. Bewegungen werden gebündelt übertragen und zwischen den Meldungen geglättet. Käufe, Wellenwechsel und Geländeänderungen überträgt der Host zuverlässig und geordnet. Alle Teilnehmer wenden dieselben nummerierten Erdarbeiten mit ganzzahligen Koordinaten und Dichtewerten an. Weichen bei gleicher Version Prüfsummen ab, sendet der Host gezielt die betroffenen Abschnitte neu.
+4. **Partiegrenzen.** Beitritt in der Lobby, in der Baupause und während einer Welle. Bei einem Abbruch eines Gasts übernimmt eine KI seinen Platz mit demselben Bestand. Geht der Host, endet die Partie für alle mit klarer Meldung. Das Teamduell ist für private Gruppen mit vertrauenswürdigem Host gedacht.
+
+**Für lokale Tests** laufen Vermittlung und Relay auf dem Entwicklungsrechner. Der normale Internetmodus benötigt keinen eigenen Raumserver. Bei angenommenen 64 KiB/s pro Gast müsste der Host für 15 Gäste rund 7,9 Mbit/s hochladen, zuzüglich Protokollaufwand.
+
+**Lokale Physik.** Im Blutmodus bleiben bis zu 4.096 Modellteile liegen. Sie kollidieren miteinander und mit der Umgebung. Ruhende Teile behalten ihre Kollision und werden beim Treten, Graben, Einstürzen und bei Explosionen wieder beweglich. Die ältesten schrumpfen aus dem Bild. Die Effekte blockieren keine Wege und brauchen keine laufenden Positionsmeldungen.
+
+### Beitritt während einer Partie
+
+LAN, Nostr und eigener Raumdienst benutzen denselben Ablauf. Der Host reserviert einen Platz im Team. Der Gast baut aus dem Startwert die Karte auf und bekommt nur die veränderten Geländeabschnitte. Der komprimierte Stand enthält außerdem Spieler, Türme, beschädigte Objekte, Trümmer, Gegner und laufende Welle. Die Übertragung erfolgt in Blöcken zu 8 KiB. Der Host wartet nach jeweils 64 KiB auf eine Bestätigung. Neue Ereignisse laufen geordnet über denselben Kanal und werden bis zum Wiederaufbau zwischengespeichert.
+
+Nach erfolgreichem Prüfsummenvergleich übernimmt der Gast einen KI-Platz mit Figur, Position und Besitz. Ohne freien KI-Platz wächst das Team. Im Duell ergänzt der Host auf der anderen Seite eine KI, damit beide Seiten gleich groß bleiben. Wer während des Ladens abbricht, gibt die Reservierung frei. Bis zum Beitritt spielt die KI weiter. Einladungen stehen im Pausenmenü des Hosts.
+
+### Vorschlag für öffentliche Partien
+
+Im Menü **Multiplayer → Spiele finden** steht pro Partie eine Zeile mit Spielname, Koop oder Duell, freien Plätzen, Schloss und aktuellem Stand, etwa „Welle 4 von 9“. Der Host entscheidet beim Erstellen, wer beitreten darf.
+
+| Sichtbarkeit | Was Gäste tun |
+|---|---|
+| Öffentlich | Partie auswählen und beitreten |
+| Öffentlich mit Passwort | Partie auswählen, Passwort eingeben und beitreten |
+| Privat | Den bisherigen Einladungscode verwenden. Die Partie erscheint in keiner Liste. |
+
+**Suche über Nostr.** Der Host veröffentlicht auf gemeinsam genutzten Relays eine signierte, aktualisierbare Anzeige pro Partie mit eigener Sitzungskennung, Protokollversion und den Angaben für die Liste. Clients abonnieren das Spiel über einen gemeinsamen Tag, prüfen Signaturen und zeigen für denselben Hostschlüssel und dieselbe Sitzungskennung nur den neuesten Stand. Der Host erneuert die Anzeige beispielsweise alle 30 Sekunden und meldet das Ende sofort. Nach 90 Sekunden ohne Aktualisierung löschen Clients den Eintrag selbst. [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md) beschreibt Filter und aktualisierbare Events, [NIP-40](https://github.com/nostr-protocol/nips/blob/master/40.md) den Ablauf. Relays können Anzeigen ablehnen oder verpassen. Eine weltweit vollständige Liste lässt sich so nicht zusichern.
+
+**Zugang.** Anzeigen enthalten weder Einladungscode noch Passwort, Passwortprüfwert oder Verbindungsadressen. Der Gast kontaktiert den Sitzungsschlüssel des Hosts. Für geschützte Spiele prüfen beide Seiten das Passwort über ein etabliertes Verfahren zum passwortbasierten Schlüsselaustausch wie [SPAKE2](https://www.rfc-editor.org/rfc/rfc9382.html). Die Sitzung ist an den angekündigten Hostschlüssel gebunden. Erst nach Freigabe tauschen sie verschlüsselt WebRTC-Verbindungsdaten aus. Der Host begrenzt Beitrittsversuche und prüft Version und Platz erneut. Beide Seiten müssen vor einer öffentlichen Freigabe die Größe und den Inhalt fremder Nachrichten begrenzen. Beim direkten Spielen können sich Host und Gast gegenseitig ihre IP-Adresse offenlegen.
+
+**Betrieb.** Zuerst über Nostr messen, wie häufig zwei unabhängige Anschlüsse dieselbe offene Partie finden und sich verbinden. Bei unzuverlässiger Suche kann ein kleiner Rust-Dienst die zeitlich befristeten Einträge verwalten. Seine öffentliche Adresse kann beim Build aus einer GitHub-Variable stammen. Die Simulation bleibt beim Host. Für Anschlüsse ohne direkten WebRTC-Weg wird unabhängig von der Spielliste ein erreichbares TURN-Relay benötigt. Die Spieler sollen dafür nichts eingeben.
+
+### Veröffentlichung
+
+Die [Projektseite](docs/index.html) liegt in `docs/`. Die [Downloads](https://github.com/in42ai/kirschtal/releases/latest) enthalten das Spiel mit Musik und Geräuschen, die Lizenzhinweise und die für die jeweilige Plattform nötigen Bibliotheken. Für den Quellcode, die eigenen Grafiken und die Aufnahmen gelten [unterschiedliche Bedingungen](README.md#credits-and-licenses).
+
+## Prüfziele
+
+| Reihenfolge | Nachweis, bevor es weitergeht |
+|---|---|
+| 1. Werkzeuge und Verbindung | Zwei exportierte Instanzen auf dem Mac betreten denselben Raum. Direkten Weg und über getrennte Testnetze erzwungenes Relay einzeln mit gemessenem Datenverkehr belegen. |
+| 2. Gelände unter Last | Ein Host und 15 eigenständige Clients graben, bauen und erzeugen gleichzeitig Krater über Abschnittsgrenzen. Den Test direkt und über das Relay fahren. Keine Risse, schwebenden Objekte oder veralteten Kollisionen. Eine absichtlich ausgelöste Abweichung wird gezielt behoben. Danach stimmen alle Abschnittsprüfsummen überein. Platz 17 wird abgewiesen. |
+| 3. Spielbare Verteidigung | Eine komplette Welle mit Knödel, beiden Kameras, Erdvorrat, Kernmühle, Kernkegeln und Löffelfüßen spielen. Die offene Serpentine bleibt unversehrt. In tiefer Grube, geschlossenem Ring und unter einem Überhang beginnt nach der Warnung sichtbare Arbeit. Eine günstige entfernte Bresche schlägt die dicke Wand nebenan. Ohne weitere Eingriffe erreichen überlebende Gegner das Ziel aus jeder Testlage. |
+| 4. Ganze Partie im Kirschtal | Alle Wellen, Türme, Gegner, Teamregeln und KI spielen. Solo, 16er-Koop, 8 gegen 8 und gemischte KI-Besetzung prüfen. Gleichzeitige Eingaben dürfen weder Geld verdoppeln noch gegnerischen Boden verändern. Sieg, Niederlage, Remis, Abbrüche und Revanche prüfen. |
+| 5. Auslieferung | Bild, Ton, Steuerung und Einführung im fertigen Spiel prüfen. Desktop-Builds für macOS, Windows und Linux auf dem jeweiligen System starten. Vollständige Partien ohne Testboni sowie echten Beitritt über verschiedene Internetanschlüsse nachweisen. |
+
+**Kartenprüfung.** Alle drei Wege vor und nach Erdarbeiten in beiden Kameras ablaufen. Unter der Brücke bauen, während oben Gegner vorbeilaufen. Dann ein Widerlager untergraben und auf allen Clients prüfen, ob Brücke, Trümmer und beide Routen übereinstimmen. Aufnahmen vom Pass, aus der Gasse und direkt über der Wiese müssen auch während einer Welle das Ziel, die Zugänge und freie Bauflächen erkennen lassen.
+
+**Messziele.** Ab Schritt 3 den Lasttest mit 150 aktiven Gegnern insgesamt, 100 ms Netzumlaufzeit und 2 % Paketverlust wiederholen. Bei 95 % der angenommenen Erdarbeiten sollen Kollision und Route beim Host innerhalb von 250 ms aktualisiert sein. Bildzeiten und Änderungsdauer als 95. und 99. Perzentil, Gesamt-Upload, Relay-Verkehr und Abweichungen protokollieren. Das Grafikziel von 60 Bildern/s bei 1080p auf einem dokumentierten Referenzrechner mit vollständig ausgestattetem Dorf und dichtem Bewuchs getrennt vom lokalen Mehrprozesstest prüfen.
+
+## Was vom Altstand bleibt
+
+Die vier Plandateien, der Code, die Tests und die alten Medien bleiben ausschließlich im lokal ignorierten Archiv `old/`. Es werden weder Code noch Assets übernommen.
+
+| Befund im Archiv | Konsequenz für den Neubau |
+|---|---|
+| `plan.md`, `plan-game.md` und `scripts/camera/camera_mode.gd` beschreiben Vierer-Koop, Rasterteile und eine Baukamera nur in den Pausen. | Kameras, Bauvorschau, Pings und Wiederbeleben als Spielideen beibehalten. Freies Formen und beide Ansichten auch während der Welle erlauben. |
+| `plan-tech.md` und `scripts/services/terrain_edit_service.gd` arbeiten mit Kratern im Höhenfeld und regionalen Prüfsummen. `scripts/services/build_service.gd` wählt das nächste Hindernis. In `tests/phase7.py` ist es zugleich das schwächste. | Den regionalen Abgleich übernehmen wir als Prinzip. Der neue Test trennt bewusst die nächste Wand von der günstigsten Bresche. |
+| `plan-phases.md` meldet Abschluss. `tests/phase16.py` verbindet vier lokale Prozesse mit Testboni. `tests/logs/phase16_4p_host.log` fordert eine manuelle Portfreigabe an. | Internet, NAT und Leistung für 16 Plätze separat nachweisen. |
+
+**Einrichtung.** Die [Startanleitung](README.md) nennt die verwendeten Werkzeugversionen, die exportierten Spiele, die Tests und die Grenzen der aktuellen Fassung. Der [Raumdienst](server/README.md) ergänzt die Anleitung für private Internetpartien.
