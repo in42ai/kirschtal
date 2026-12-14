@@ -2,12 +2,34 @@ extends SceneTree
 ## ./scripts/godot --headless --script ../tests/net/nostr_envelope.gd
 
 const Envelope = preload("res://net/envelope.gd")
+const Session = preload("res://net/nostr.gd")
 var failures := 0
 
 func check(ok: bool, message: String) -> void:
 	if not ok:
 		printerr("FAIL ", message)
 		failures += 1
+
+func check_timeout(invite: String, sender: String) -> void:
+	const DIRECT = "candidate:1 1 UDP 1 192.0.2.1 5000 typ srflx"
+	const RELAY = "candidate:2 1 UDP 1 192.0.2.2 5001 typ relay"
+	const GENERIC = "Keine WebRTC-Verbindung zum Host. Das Netzwerk oder der Relay-Dienst ist nicht erreichbar."
+	for side in ["host", "guest", "SDP"]:
+		var guest := Session.new(invite, PackedStringArray(), [])
+		guest._ready = true
+		check(guest.timeout_message().begins_with("Keine Antwort vom Host"), "no host offer")
+		var offer := {"type":"offer", "id":2, "sdp":"v=0", "ice":[["0", 0, DIRECT]]}
+		guest._incoming(sender, offer)
+		guest.send({"type":"ice", "id":1, "mid":"0", "index":0, "candidate":DIRECT})
+		check(guest.timeout_message().contains("TURN-Adresse"), "missing TURN candidate")
+		if side == "host":
+			offer.ice.append(["0", 0, RELAY + " raddr 192.0.2.1 rport 5000"])
+			guest._incoming(sender, offer)
+		elif side == "SDP":
+			guest.send({"type":"answer", "id":1, "sdp":"v=0\r\na=" + RELAY + "\r\n"})
+		else:
+			guest.send({"type":"ice", "id":1, "mid":"0", "index":0, "candidate":RELAY})
+		check(guest.timeout_message() == GENERIC, side + " TURN candidate")
 
 func _initialize() -> void:
 	var host := Envelope.new("")
@@ -44,6 +66,7 @@ func _initialize() -> void:
 	var reply := guest.unpack(JSON.parse_string(JSON.stringify(event)))
 	check(reply.get("message") == offer, "host to guest")
 	if reply.has("sender"):
+		check_timeout(host.code, reply.sender)
 		var answer := {"type": "answer", "sdp": "connection response"}
 		var accepted := host.unpack(guest.pack(reply.sender, answer))
 		check(accepted.get("message") == answer and accepted.get("sender") == guest.inbox, "guest to host")

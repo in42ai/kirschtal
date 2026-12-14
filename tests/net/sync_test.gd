@@ -115,6 +115,10 @@ class Probe extends Node:
 		if not playing: return
 		if me == 2 and age < 1 and age + dt >= 1:
 			local.roster[me].body.position.x += 4
+		if me == 1 and age < 2 and age + dt >= 2:
+			var fallen = local.roster[2]
+			fallen.body.position.y = -12
+			fallen.body.velocity.y = -48
 		age += dt
 		var move := Vector3.RIGHT if me == 2 and age < .5 else Vector3.ZERO
 		if me == 3: move = Vector3.DOWN
@@ -153,6 +157,9 @@ class Probe extends Node:
 			_failed("World mismatch")
 			return
 		var p = local.roster[me]
+		if me == 2 and (p.at.length() > 2.6 or absf(p.at.y) > .2 or absf(p.body.velocity.y) > .5):
+			_failed("Guest did not land beside the bowl after a fall")
+			return
 		if me == 3 and position.y > -5.0:
 			_failed("Diving input did not reach host")
 			return

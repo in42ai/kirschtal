@@ -28,6 +28,24 @@ func run():
 	var under=a.routes.step(Vector3(0,1.5,-30))
 	if not check(over.y>8 and under.y<3,"bridge layers"): return
 	var p=a.roster[1]
+	p.at=Vector3(10,-9,4)
+	p.body.position=p.at
+	a.walk(p,1./60)
+	if not check(p.at.y < -8.5,"deep caves are playable"): return
+	p.at=Vector3(10,-12,4)
+	p.body.position=p.at
+	p.body.velocity=Vector3.DOWN*48
+	p.earth=7.
+	p.hp=63
+	a.walk(p,1./60)
+	if not check(p.at.y>=0. and p.at.length()<4.25 and p.at==p.body.position and p.at==p.server_at,"return to picnic area"): return
+	if not check(p.body.velocity==Vector3.ZERO and p.hp==63 and p.earth==7. and p.gold==140,"stop falling without losing inventory or healing"): return
+	for step in 30:
+		a.walk(p,1./60)
+		await physics_frame
+	if not check(p.body.is_on_floor() and absf(p.at.y)<.1,"land on the protected lawn"): return
+	p.earth=0.
+	p.hp=100
 	var at=a.ground(8,3)
 	a.act(1,1,at)
 	if not check(p.earth>0 and a.ground(8,3).y<at.y-1,"dig"): return

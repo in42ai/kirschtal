@@ -60,6 +60,8 @@ func close() -> void:
 func timeout_message() -> String:
 	if not _ready: return "Kein Nostr-Relay erreichbar. Prüfe die Internetverbindung."
 	if _peers.is_empty(): return "Keine Antwort vom Host. Prüfe Code, Systemzeit und ob die Lobby noch offen ist."
+	if not _hosting and not _peers[1].has_turn:
+		return "Der Host hat geantwortet. Die Direktverbindung ist gescheitert und für keine Seite liegt eine TURN-Adresse vor."
 	return "Keine WebRTC-Verbindung zum Host. Das Netzwerk oder der Relay-Dienst ist nicht erreichbar."
 
 
@@ -157,7 +159,13 @@ func poll() -> void:
 
 func _register(id: int, key: String) -> void:
 	_peers[id] = {"key":key,"connected":false,"send_at":0,"bundle":{"ice":[]},
-		"received_sdp":false,"received_ice":0}
+		"received_sdp":false,"received_ice":0,"has_turn":false}
+
+
+# A single relay candidate on either end is enough for a possible TURN path.
+static func _observe_ice(peer: Dictionary, text: String) -> void:
+	if not peer.has_turn and " typ relay " in text.replace("\r"," ").replace("\n"," ")+" ":
+		peer.has_turn = true
 
 
 func _incoming(sender: String, msg: Dictionary) -> void:
@@ -195,6 +203,7 @@ func _incoming(sender: String, msg: Dictionary) -> void:
 	var peer: Dictionary = _peers[id]
 	if not peer.received_sdp:
 		peer.received_sdp = true
+		_observe_ice(peer,msg.sdp)
 		received.emit({"type":kind,"id":id,"sdp":msg.sdp})
 	# Bundles include all candidates seen so far, so their order across relays
 	# doesn't matter. Admit the description just once and only new candidates.
@@ -203,6 +212,7 @@ func _incoming(sender: String, msg: Dictionary) -> void:
 		peer.received_ice += 1
 		if item is not Array or item.size()!=3 or item[0] is not String or item[2] is not String: continue
 		if typeof(item[1]) not in [TYPE_FLOAT,TYPE_INT]: continue
+		_observe_ice(peer,item[2])
 		received.emit({"type":"ice","id":id,"mid":item[0],"index":int(item[1]),"candidate":item[2]})
 
 
@@ -221,9 +231,12 @@ func send(message: Dictionary) -> void:
 			departed(id)
 			return
 		"offer","answer":
+			_observe_ice(peer,message.sdp)
 			peer.bundle.type = message.type
 			peer.bundle.id = id
 			peer.bundle.sdp = message.sdp
-		"ice": peer.bundle.ice.append([message.mid,message.index,message.candidate])
+		"ice":
+			_observe_ice(peer,message.candidate)
+			peer.bundle.ice.append([message.mid,message.index,message.candidate])
 	# Coalesce candidates per peer to limit writes on public relays.
 	if peer.bundle.has("sdp"): peer.send_at = Time.get_ticks_msec()+180

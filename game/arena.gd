@@ -17,6 +17,7 @@ const DIG = 1.65
 const MOUND = 1.42
 const CONTACT = 2.45
 const START_HP = 600
+const BEDROCK_Y = -10.0 # Bottom sample of the voxel field.
 
 var roster={}
 var enemies={}
@@ -91,15 +92,21 @@ func _add_player(id,bot,index,spot):
 		"fill":false,"impact":false,"pulse":0,"trace":Vector3.ZERO,"next_seed":0.,"next_edit":0.,"next_egg":0.,"next_hint":0.,
 		"cool":0.,"mark":0.,"server_at":spot,"last":0.,"ready":false}
 
+func _place_player(p,at:Vector3):
+	p.at=at
+	p.body.position=at
+	p.body.velocity=Vector3.ZERO
+	p.body.reset_physics_interpolation()
+	p.server_at=at
+	p.jump=false
+
 func _handover(old_id,id,at):
 	var p=roster[old_id]
 	roster.erase(old_id)
 	roster[id]=p
 	p.bot=false
 	p.ready=false
-	p.at=at
-	p.body.position=at
-	p.server_at=at
+	_place_player(p,at)
 	p.move=Vector3.ZERO
 	p.slot=fruit.APPLE
 	p.last=age
@@ -336,6 +343,16 @@ func walk(p,dt):
 	p.jump=false
 	body.move_and_slide()
 	var pos=body.position
+	if pos.y<BEDROCK_Y:
+		if is_host:
+			# The original spawn ring can be excavated. Stay within the protected
+			# 2.6 m of lawn on either side of the bowl, in this arena's coordinates.
+			var spot=ground((p.index%8-3.5)*.3,2.0 if p.index<8 else -2.0)
+			_place_player(p,spot+Vector3.UP*.15)
+			return
+		# Stop client prediction at the bottom until the host's next snapshot.
+		pos.y=BEDROCK_Y
+		body.velocity=Vector3.ZERO
 	pos.x=clampf(pos.x,-62,62)
 	pos.z=clampf(pos.z,-62,62)
 	body.position=pos
@@ -781,7 +798,7 @@ func tick(dt):
 			p.down-=dt
 			if p.down<=0:
 				p.hp=80
-				p.body.position=p.home
+				_place_player(p,p.home)
 		if p.bot and helper_clock<=0: _helper(id)
 		fruit.fire(id,p)
 		walk(p,dt)

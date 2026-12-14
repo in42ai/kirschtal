@@ -8,7 +8,7 @@ in42 GmbH · [Impressum / Legal notice](https://in42ai.github.io/kirschtal/impre
 
 Dig trenches, build towers and keep nine waves of jam thieves away from a bulldog’s picnic. Play solo, with AI, in co-op or in two teams of up to eight. Switch between first person and the overhead building view with **V**. Friends can join mid-wave over LAN or online using an invitation code.
 
-Download the ZIP for your platform and extract the entire folder before launching. The game supports English and German. Blood effects are enabled by default and can be turned off in **Settings**.
+Download the ZIP for your platform and extract the entire folder before launching. The game supports English and German. Blood effects are enabled by default and can be turned off in **Settings**. If you fall through the map, you return beside Knödel with your health, soil and coins intact.
 
 ## Kirschen für Knödel
 
@@ -66,6 +66,8 @@ Jeder Platz hat einen Festnamen und eine eigene Kombination aus Hut, Schürze un
 
 Der **Blutmodus** ist standardmäßig an. Unter **Einstellungen** im Haupt- oder Pausenmenü kannst du ihn für dich ausschalten. Das Spiel merkt sich deine Wahl. Abschalten oder Verlassen der Partie entfernt alle Spuren.
 
+Fällst du unter den Kartenboden, landest du automatisch auf der Wiese neben Knödel. Du behältst deine Gesundheit, Erde und Marken. Im Multiplayer löst der Host die Rückkehr aus.
+
 Blut fließt bergab, schwappt in Mulden hin und her und läuft durch frisch gegrabene Rinnen ab. Ein dünner Film bleibt zurück. Schritte verteilen ihn weiter und lösen wie Treffer kleine Wellen aus. Jeder Rechner berechnet den Effekt lokal. Pro 25 × 25 cm Bodenfläche gibt es eine Flüssigkeitsschicht, auch bei einer Höhle unter der Wiese. Bei vielen gleichzeitigen Quellen verlangsamt sich die Ausbreitung. Die Lachen ändern weder Laufwege noch Schwimmen.
 
 Im Blutmodus bleiben bis zu **4.096 Teile** von Dieben und Vögeln liegen. Beine, Flügel und Ausrüstung prallen aneinander und am Gelände ab. Du kannst sie wegkicken, untergraben oder mit einem Bowling-Ei wieder aufwirbeln. Beim Rollen hinterlassen sie Spuren. Sobald das Limit erreicht ist, schrumpft für jedes neue Teil das älteste über 1,3 Sekunden und verschwindet. Die Teile werden lokal simuliert. Sie können bei anderen Spielern anders liegen und blockieren keine Wege. Abschalten entfernt auch die Teile.
@@ -108,6 +110,10 @@ WebRTC prüft direkte Wege über STUN und versucht bei Bedarf automatisch einen 
 2. Die Gäste tragen diese Adresse unter **IP des Hosts** ein und wählen **Beitreten**.
 
 Es ist kein zusätzlicher Server nötig. Der Host nimmt Verbindungen auf UDP-Port 28763 an. Erlaube dem Spiel bei Bedarf den Zugriff aufs lokale Netzwerk. Nutze diesen Modus nur in einem vertrauten Netz, da jeder erreichbare LAN-Teilnehmer ohne Code beitreten kann und die Übertragung unverschlüsselt ist. Für einen Test auf demselben Mac starte mit `open -n build/Kirschtal.app` ein zweites Fenster und gib dort `127.0.0.1` ein.
+
+**Wenn der Beitritt scheitert**, prüft zuerst, ob der Host eine LAN-Lobby geöffnet hat. Eine Nostr-Lobby nimmt nur Gäste mit Einladungscode auf. Bei einem VPN muss die IP im Netz der Mitspieler erreichbar sein. Wenn eingehende Verbindungen über den Tunnel scheitern, kann ein Mitspieler im Zielnetz die Lobby eröffnen. Der VPN-Nutzer tritt dann über die LAN-IP dieses Mitspielers bei.
+
+**Auf dem Mac** findest du Kirschtal unter [Systemeinstellungen → Datenschutz & Sicherheit → Lokales Netzwerk](https://support.apple.com/de-de/guide/mac-help/mchla4f49138/mac), sobald macOS die App dort erfasst hat. Beim Öffnen der LAN-Lobby stößt das Spiel die Systemabfrage an, ohne ein Datenpaket zu versenden. Ob der Dialog erscheint, entscheidet macOS. [Apple unterscheidet lokale WLAN- und Ethernet-Netze von VPN-Verbindungen](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).
 
 ### Optionaler eigener Raumdienst
 

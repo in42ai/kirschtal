@@ -7,7 +7,7 @@ signal failed(reason: String)
 
 const TIMEOUT_MS := 20000
 const LAN_PORT := 28763
-const LAN_FAILURE := "Kein offenes LAN-Spiel gefunden. Prüfe IP, WLAN und die Firewall des Hosts."
+const LAN_FAILURE := "LAN-Host nicht erreichbar. Prüft LAN-Lobby, IP und lokalen Netzwerkzugriff. Bei VPN kann ein Mitspieler im Zielnetz hosten."
 
 var addresses := {}
 var lan: bool:
@@ -47,6 +47,13 @@ static func local_ip(address: String) -> bool:
 	return false
 
 
+static func adapter_label(device: String, friendly: String) -> String:
+	var title := friendly if friendly != "" else device
+	if device.begins_with("utun"):
+		return "VPN · " + title
+	return title
+
+
 func host_lan() -> void:
 	leave()
 	_lan_peer = ENetMultiplayerPeer.new()
@@ -56,9 +63,17 @@ func host_lan() -> void:
 	for adapter in IP.get_local_interfaces():
 		for ip in adapter.addresses:
 			if local_ip(ip) and not ip.begins_with("127."):
-				addresses[ip] = adapter.friendly if adapter.friendly != "" else adapter.name
+				addresses[ip] = adapter_label(adapter.name, adapter.friendly)
+	if OS.get_name() == "macOS" and DisplayServer.get_name() != "headless":
+		# Listening for unicast alone doesn't trigger macOS local network privacy.
+		# Connect a UDP socket to the local all-hosts group without sending any data (TN3179).
+		var access := PacketPeerUDP.new()
+		if access.connect_to_host("224.0.0.1", LAN_PORT) != OK:
+			push_warning("Check Local Network access for Kirschtal in macOS Privacy & Security.")
+		access.close()
 	_hosting = true
 	multiplayer.multiplayer_peer = _lan_peer
+	print("KIRSCHTAL_LAN listening UDP ", LAN_PORT)
 	opened.emit("")
 
 
@@ -161,7 +176,10 @@ func _start(url: String, request: Dictionary) -> void:
 func _process(_delta: float) -> void:
 	if lan:
 		if Time.get_ticks_msec() > _deadline:
-			_fail(LAN_FAILURE)
+			if _lan_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+				_fail("LAN-Host erreicht, aber keine Lobby-Antwort. Prüft eure Spielversionen.")
+			else:
+				_fail(LAN_FAILURE)
 		return
 	if nostr:
 		nostr.poll()
@@ -289,7 +307,7 @@ func _connection_failed() -> void:
 
 func _connected() -> void:
 	if lan or _peer:
-		if not lan: _deadline = 0
+		_deadline = Time.get_ticks_msec() + TIMEOUT_MS if lan else 0
 		joined.emit()
 
 
@@ -299,6 +317,8 @@ func _peer_connected(id: int) -> void:
 		var ip := _lan_peer.get_peer(id).get_remote_address().trim_prefix("::ffff:")
 		if not local_ip(ip) or _lan_peer.refuse_new_connections:
 			_lan_peer.disconnect_peer(id)
+		else:
+			print("KIRSCHTAL_LAN guest connected")
 	_pending.erase(id)
 
 

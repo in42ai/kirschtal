@@ -6,6 +6,7 @@ signal message(text: String)
 const SEGMENT := 8192
 const SNAPSHOT_DT := 1.0 / 15
 const INPUT_DT := 1.0 / 30
+const SNAP_DISTANCE := 1.5
 
 var _arenas := []
 var _local
@@ -323,6 +324,9 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 			_correct(p, ack)
 		else:
 			p.yaw = yaw
+			# A rescue is a teleport. Don't interpolate through the ground.
+			if p.at.distance_squared_to(p.server_at) > SNAP_DISTANCE * SNAP_DISTANCE:
+				_local._place_player(p, p.server_at)
 			p.at = p.server_at
 			p.slot = slot
 			p.fill = bool(flags & 32)
@@ -369,9 +373,8 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 
 func _correct(p, ack: int) -> void:
 	var diff: Vector3 = p.server_at - _prediction.get(ack, p.at)
-	if diff.length() > 1.5:
-		p.body.position = p.server_at
-		p.body.velocity = Vector3.ZERO
+	if diff.length() > SNAP_DISTANCE or p.at.y <= _local.BEDROCK_Y:
+		_local._place_player(p, p.server_at)
 		_prediction.clear()
 	elif diff.length() > 0.1:
 		p.body.position += diff * 0.45

@@ -32,6 +32,9 @@ class Controls extends Node:
 		var count := int(args[0])
 		var role := args[1]
 		if role == "host":
+			if game.room.adapter_label("utun6", "utun6") != "VPN · utun6" or game.room.adapter_label("en0", "Wi-Fi") != "Wi-Fi":
+				failed("Tunnel and local interface labels")
+				return
 			game.host_lan()
 			print("LAN_OPEN")
 		else:

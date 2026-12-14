@@ -290,7 +290,7 @@ func invite_panel():
 	box.add_theme_constant_override("separation",10)
 	panel.add_child(box)
 	label(box,"Mitspieler einladen",24,PAPER,true)
-	var help_text=label(box,"Teile die IP deiner WLAN- oder Kabelverbindung. Gäste tragen sie unter „Multiplayer“ ein.",17,MINT)
+	var help_text=label(box,"Teile die IP im Netz deiner Gäste. Erlaube Kirschtal den Zugriff aufs lokale Netzwerk.",17,MINT)
 	help_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if main.room.nostr:
 		help_text.text="Schick den Code nur an deine Mitspieler. Sie wählen „Multiplayer“ und dann „Mit Code beitreten“."
