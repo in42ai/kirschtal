@@ -7,13 +7,16 @@ for (const photo of photos) photo.dataset.original = photo.alt
 
 function setLanguage(lang) {
   document.documentElement.lang = lang
-  document.title = lang === 'de' ? 'Kirschen für Knödel · Kirschtal' : 'Cherries for Knödel · Kirschtal'
   for (const button of languages) button.setAttribute('aria-pressed', button.lang === lang)
   for (const node of texts) node.textContent = node.dataset[lang]
   for (const photo of photos) photo.alt = lang === 'de' ? photo.dataset.alt : photo.dataset.original
+  for (const section of document.querySelectorAll('main [lang]')) section.hidden = section.lang !== lang
+  for (const link of document.querySelectorAll('a[data-page]')) link.search = '?lang=' + lang
 }
 
-setLanguage(navigator.language.split('-')[0] === 'de' ? 'de' : 'en')
+const requested = new URLSearchParams(location.search).get('lang')
+const preferred = requested === 'de' || requested === 'en' ? requested : navigator.language.split('-')[0]
+setLanguage(preferred === 'de' ? 'de' : 'en')
 for (const button of languages) button.onclick = () => setLanguage(button.lang)
 
 const choices = document.querySelectorAll('.choices button')
@@ -24,16 +27,9 @@ for (const choice of choices) {
   }
 }
 
-// GitHub project Pages uses /<repository>/, local previews use the project's build directory.
-const owner = location.hostname.match(/^([\w-]+)\.github\.io$/)?.[1]
-const project = location.pathname.split('/')[1]
-if (owner && project) {
-  const repository = `https://github.com/${owner}/${project}`
-  const source = document.querySelector('.source')
-  source.href = repository
-  source.textContent = 'GitHub'
+// Local previews use the exports next to docs/. Public links also work without JavaScript.
+if (location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
   for (const file of document.querySelectorAll('.files a')) {
-    const name = file.pathname.split('/').pop()
-    file.href = `${repository}/releases/latest/download/${name}`
+    file.href = '../build/' + file.pathname.split('/').pop()
   }
 }

@@ -1,6 +1,8 @@
 # Kirschtal · Cherries for Knödel
 
-[**Download the game**](https://github.com/in42ai/kirschtal/releases/latest) · [Multiplayer](#mit-freunden) · [Build from source](#aus-dem-quellcode) · [Credits and licenses](#credits-and-licenses)
+[**Download the game**](https://github.com/in42ai/kirschtal/releases/latest) · [Website](https://in42ai.github.io/kirschtal/) · [Multiplayer](#mit-freunden) · [Build from source](#aus-dem-quellcode) · [Credits and licenses](#credits-and-licenses)
+
+in42 GmbH · [Impressum / Legal notice](https://in42ai.github.io/kirschtal/impressum.html) · [Datenschutz / Privacy](https://in42ai.github.io/kirschtal/datenschutz.html)
 
 ![Knödel guards his bowl of cherries in the mountain village](docs/media/hero.webp)
 
@@ -124,7 +126,7 @@ Der Host wählt Koop oder Duell und die Zahl der KI-Spieler. Sobald alle Gäste 
 
 ## Website und Downloads
 
-Die zweisprachige [Projektseite](docs/index.html) liegt vollständig in `docs/`. Öffne sie lokal im Browser, um die Exporte aus `build/` zu testen. Auf GitHub Pages führen die Downloadlinks zum [neuesten Release](https://github.com/in42ai/kirschtal/releases/latest).
+Die zweisprachige [Projektseite](https://in42ai.github.io/kirschtal/) liegt vollständig in `docs/`. Öffne `docs/index.html` lokal im Browser, um die Exporte aus `build/` zu testen. Auf GitHub Pages führen die Downloadlinks zum [neuesten Release](https://github.com/in42ai/kirschtal/releases/latest).
 
 ## Aus dem Quellcode
 
