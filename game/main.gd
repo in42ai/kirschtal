@@ -18,8 +18,8 @@ var state="home"
 var humans={}
 var duel=false
 var bots=0
-var url=""
-var code=""
+var browser
+var games := []
 var online=false
 var building=false
 var auto_wave=false
@@ -62,6 +62,7 @@ func _ready():
 	room.opened.connect(_opened)
 	room.joined.connect(_joined)
 	room.failed.connect(_failed)
+	room.notice.connect(ui.note)
 	multiplayer.peer_disconnected.connect(_disconnected)
 	sync.message.connect(ui.note)
 	if has_display:
@@ -93,6 +94,7 @@ static func _finish_close(tree):
 	tree.quit()
 
 func _exit_tree():
+	stop_browsing()
 	if not sound_save.is_stopped(): _save_sound()
 	if filter_id>=0: AudioServer.remove_bus_effect(0,filter_id)
 
@@ -236,45 +238,50 @@ func local_party():
 	online=false
 	_show_lobby({1:{"side":0,"ready":true}},false,1)
 
-func host_lan():
-	state="connecting"
-	room.host_lan()
+func browse_games():
+	if not browser:
+		var interfaces=room.lan_interfaces if not room.lan_interfaces.is_empty() else IP.get_local_addresses()
+		browser=preload("res://net/browser.gd").new(room.nostr_relays,interfaces)
+		browser.changed.connect(func(entries,status):
+			games=entries
+			ui.update_games(entries,status))
+	browser.poll(true)
 
-func join_lan(address:String):
+func stop_browsing():
+	if browser:
+		browser.close()
+		browser=null
+	games=[]
+
+func _connecting():
+	stop_browsing()
 	state="connecting"
 	ui.connecting()
-	room.join_lan(address.strip_edges())
 
-func host_nostr():
-	state="connecting"
-	ui.connecting()
-	room.start_nostr("")
+func host_lan(title:String="Kirschtal",password:String=""):
+	_connecting()
+	room.host_lan(title,password)
 
-func join_nostr(invite:String):
-	var token=invite.strip_edges()
-	if not token:
-		ui.note("Füge den Einladungscode des Hosts ein.")
-		return
-	state="connecting"
-	ui.connecting()
-	room.start_nostr(token)
+func join_lan(address:String,password:String=""):
+	_connecting()
+	room.join_lan(address.strip_edges(),password)
 
-func connect_room(endpoint:String,invite:String):
-	url=endpoint.strip_edges()
-	code=invite.strip_edges().to_upper()
-	state="connecting"
-	ui.connecting()
-	if code=="": room.host(url)
-	else: room.join(url,code)
+func host_nostr(title:String,password:String=""):
+	_connecting()
+	room.host_nostr(title,password)
+
+func join_game(entry:Dictionary,password:String=""):
+	_connecting()
+	if entry.lan: room.join_lan(entry.address,password,entry.id)
+	else: room.join_nostr(entry,password)
 
 func _failed(text):
 	var connecting=state in ["connecting","loading"]
 	leave()
-	if connecting: ui.multiplayer_menu()
+	if connecting and has_display: ui.multiplayer_menu()
 	ui.note(text)
 
-func _opened(invite):
-	code=invite
+func _opened():
 	online=true
 	humans={1:{"side":0,"ready":true}}
 	lobby_update()
@@ -484,10 +491,16 @@ func _play():
 	print("KIRSCHTAL_START ",me," ",mine.team," ",mine.roster.size())
 
 func start_wave(number):
-	if online: _phase.rpc(number,true)
-	else: _phase(number,true)
+	_change_phase(number,true)
 
-@rpc("authority","call_local","reliable")
+func _change_phase(number,prep):
+	# A guest can close the native data channel while the host builds the map.
+	if online:
+		for id in multiplayer.get_peers():
+			if sync._can_send(id): _phase.rpc_id(id,number,prep)
+	_phase(number,prep)
+
+@rpc("authority","reliable")
 func _phase(number,prep):
 	if state!="play": return
 	building=prep
@@ -543,7 +556,7 @@ func _progress(dt):
 			if duel and score_time<0 and not p.bot:
 				var other=arenas[1-a.team].hp
 				if id==1: opponent=other
-				else: _score.rpc_id(id,other)
+				elif sync._can_send(id): _score.rpc_id(id,other)
 	if score_time<0: score_time=.5
 	if lost or (not building and clear and mine.wave==9):
 		var scores=arenas.map(func(a): return [a.hp,a.defeats])
@@ -551,8 +564,7 @@ func _progress(dt):
 		else: _finish(scores)
 	elif building:
 		if remaining<=0 or ready:
-			if online: _phase.rpc(mine.wave,false)
-			else: _phase(mine.wave,false)
+			_change_phase(mine.wave,false)
 	elif clear:
 		start_wave(mine.wave+1)
 
@@ -608,6 +620,7 @@ func _clear_game():
 	paused=false
 
 func leave():
+	stop_browsing()
 	state="home"
 	room.leave()
 	online=false
@@ -658,6 +671,9 @@ func _physics_process(dt):
 	if multiplayer.is_server(): _progress(dt)
 
 func _process(dt):
+	if browser: browser.poll()
+	if online and multiplayer.is_server() and state in ["room","play"]:
+		room.update_listing(humans.size()+catchup.pending.size(),duel,mine.wave if state=="play" else 0,state=="play" and building)
 	if not has_display: return
 	if state=="play" and (not paused or online):
 		mine.render(dt,multiplayer.get_unique_id())

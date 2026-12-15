@@ -1,6 +1,8 @@
 #include "voxels.h"
 #include "routes.h"
 #include "nostr_crypto.h"
+#include "game_pake.h"
+#include "lan_interfaces.h"
 #include <godot_cpp/godot.hpp>
 
 using namespace godot;
@@ -10,6 +12,8 @@ static void register_kirschtal(ModuleInitializationLevel level) {
     GDREGISTER_CLASS(Voxels);
     GDREGISTER_CLASS(Routes);
     GDREGISTER_CLASS(NostrCrypto);
+    GDREGISTER_CLASS(GamePake);
+    GDREGISTER_CLASS(LanInterfaces);
 }
 
 extern "C" GDExtensionBool GDE_EXPORT kirschtal_init(

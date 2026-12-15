@@ -12,6 +12,7 @@ sh native/dependencies.sh
 cpp=.tools/godot-cpp
 secp=.tools/secp256k1
 mono=.tools/Monocypher/src
+mbed=.tools/mbedtls
 cmake -S native -B .tools/cross -DCMAKE_BUILD_TYPE=Release
 cmake --build .tools/cross --target generate_bindings
 gen=.tools/cross/godot-cpp/gen
@@ -32,7 +33,15 @@ compile() {
             "$source" -o "$object"
         set -- "$@" "$object"
     done
+    while IFS= read -r unit; do
+        object=".tools/cross/$unit.$ext.o"
+        ".tools/$zig/zig" cc -target "$target" -c -O2 -fPIC -fvisibility=hidden \
+            -DMBEDTLS_CONFIG_FILE='"pake_config.h"' -Inative -I"$mbed/include" \
+            "$mbed/library/$unit" -o "$object"
+        set -- "$@" "$object"
+    done < native/mbedtls.sources
     ".tools/$zig/zig" c++ -target "$target" -shared -std=c++17 -O2 -s \
+        -DMBEDTLS_CONFIG_FILE='"pake_config.h"' -Inative -I"$mbed/include" \
         -DSECP256K1_STATIC -I"$secp/include" -I"$mono" \
         -fvisibility=hidden -fno-exceptions -DNDEBUG -DGDEXTENSION -DTHREADS_ENABLED "$@" \
         -I"$cpp/include" -I"$gen/include" "$cpp"/src/*.cpp "$cpp"/src/*/*.cpp \
@@ -42,4 +51,4 @@ compile() {
 # C++ teardown still refers to this DSO after Godot closes its handle.
 # Keep the release extension mapped until process exit.
 compile x86_64-linux-gnu.2.28 so -fPIC -Wl,-z,nodelete -DLINUX_ENABLED -DUNIX_ENABLED
-compile x86_64-windows-gnu dll -DWINDOWS_ENABLED -DNOMINMAX
+compile x86_64-windows-gnu dll -DWINDOWS_ENABLED -DNOMINMAX -liphlpapi -lws2_32

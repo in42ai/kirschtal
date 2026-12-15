@@ -6,7 +6,9 @@ in42 GmbH · [Impressum / Legal notice](https://in42ai.github.io/kirschtal/impre
 
 ![Knödel guards his bowl of cherries in the mountain village](docs/media/hero.webp)
 
-Dig trenches, build towers and keep nine waves of jam thieves away from a bulldog’s picnic. Play solo, with AI, in co-op or in two teams of up to eight. Switch between first person and the overhead building view with **V**. Friends can join mid-wave over LAN or online using an invitation code.
+Dig trenches, build towers and keep nine waves of jam thieves away from a bulldog’s picnic. Play solo, with AI, in co-op or in two teams of up to eight. Switch between first person and the overhead building view with **V**.
+
+Open **Multiplayer** to find LAN and online games, including games already in progress. Search by name, filter by network or hide full games. Hosts can set a password.
 
 Download the ZIP for your platform and extract the entire folder before launching. The game supports English and German. Blood effects are enabled by default and can be turned off in **Settings**. If you fall through the map, you return beside Knödel with your health, soil and coins intact.
 
@@ -88,40 +90,36 @@ Die Statik arbeitet mit vorgeformten Bauteilen und vereinfachten Tragregeln. Das
 
 ## Mit Freunden
 
-Alle starten dieselbe Spielversion und wählen **Multiplayer**. Bis zu 15 Gäste können dem Host in der Lobby, in jeder Baupause und mitten in einer Welle beitreten. Dafür muss der Host die Partie als Netzwerkspiel eröffnen. Bei **Solo** und **Mit KI spielen** laufen keine Netzwerkverbindungen.
+Die Spielliste gibt es ab Version **0.2.0**. Alle Mitspieler brauchen dieselbe Version. Bis zu 15 Gäste können dem Host in der Lobby, in jeder Baupause und mitten in einer Welle beitreten.
+
+1. **Spiel eröffnen.** Wähle **Multiplayer → Spiel erstellen**. Gib einen Spielnamen ein und lege bei Bedarf ein Passwort fest. Wähle **LAN-Spiel eröffnen** für dein Heimnetz oder **Internetspiel eröffnen** für eine öffentliche Partie.
+2. **Spiel finden.** Öffne **Multiplayer**. Die Liste aktualisiert sich automatisch und zeigt LAN-Spiele zuerst. Du siehst Spielname, Koop oder Duell, belegte Plätze, Passwortschutz und den aktuellen Stand.
+3. **Liste eingrenzen.** Gib einen Teil des Spielnamens ein. Die Liste reagiert sofort und ignoriert Groß- und Kleinschreibung. Kombiniere die Suche mit **Alle**, **LAN** oder **Internet**. Mit **Nur freie Plätze** blendest du volle Partien aus. Setze die Filter zurück, um wieder alle Spiele zu sehen.
+4. **Beitreten.** Klicke neben dem Spiel auf **Beitreten**. Bei geschützten Partien fragt das Spiel nach dem Passwort.
+
+**Der Spielname bleibt auch mit Passwort sichtbar.** Wähle einen Namen ohne private Angaben. Teile das Passwort separat mit deinen Freunden. Es schützt den Beitritt über die Liste und per IP.
+
+### Wenn ein LAN-Spiel fehlt
+
+Klicke **oben über der Liste** auf **Direkt mit IP verbinden**. Gib die lokale IPv4-Adresse des Hosts und gegebenenfalls das Passwort ein. Der Host sieht die Adressen mit dem Namen des Netzwerkadapters in der Lobby und während der Partie mit **Esc**. Wählt die Adresse im gemeinsamen Netz. Für einen Test auf demselben Mac starte mit `open -n build/Kirschtal.app` ein zweites Fenster und gib dort `127.0.0.1` ein.
+
+Die automatische Suche verwendet UDP-Port 28764. Bleibt die Antwort sieben Sekunden lang aus, verschwindet das Spiel aus der Liste. Für die Partie selbst muss der LAN-Host über UDP-Port 28763 erreichbar sein. Verwendet LAN nur in vertrauten Netzen, denn die Spieldaten sind unverschlüsselt. Bei einem VPN kann die automatische Suche am Netzrand enden. Falls auch der direkte Beitritt scheitert, lasst einen Mitspieler im Zielnetz hosten und verbindet euch mit dessen LAN-IP.
+
+**Auf dem Mac** prüft ihr den Zugriff unter [Systemeinstellungen → Datenschutz & Sicherheit → Lokales Netzwerk](https://support.apple.com/de-de/guide/mac-help/mchla4f49138/mac), sobald macOS die App dort erfasst hat. Ob der Dialog erscheint, entscheidet macOS. [Apple unterscheidet lokale WLAN- und Ethernet-Netze von VPN-Verbindungen](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).
+
+### Internetspiele und öffentliche Sichtbarkeit
+
+Beim Öffnen der Spielliste sucht Kirschtal im LAN und kontaktiert öffentliche [Nostr-Relays](https://github.com/nostr-protocol/nips/blob/master/01.md). Ihr braucht kein Konto. Für Internetspiele veröffentlicht der Host dort die Angaben aus der Liste, die Protokollversion und den öffentlichen Schlüssel der Partie. LAN-Spiele werden nur im lokalen Netz angekündigt. Bei **Solo** und **Mit KI spielen** laufen keine Netzwerkverbindungen.
+
+Relays sehen IP-Adressen und Verbindungszeiten und können Anzeigen speichern. Die Liste kann unvollständig sein, wenn Relays ausfallen oder Anzeigen ablehnen. Der Host meldet seine Partie beim Schließen ab. Auch wenn diese Nachricht ausbleibt, blendet das Spiel den Eintrag 90 Sekunden nach der letzten Aktualisierung aus.
+
+Die Verbindungsdaten tauschen Host und Gast verschlüsselt über Nostr aus. Für die Partie selbst verbindet sich jeder Gast direkt über WebRTC mit dem Host. Dabei können beide die IP-Adresse der Gegenseite sehen. Ein öffentlicher STUN-Dienst hilft beim Verbindungsaufbau. Wenn die Netzwerke keine direkte Verbindung zulassen, kann der Beitritt trotz sichtbarer Partie scheitern. Versucht es dann mit einem anderen Host.
 
 ### Einer laufenden Partie beitreten
 
-Der Host öffnet mit **Esc** den Bereich **Mitspieler einladen**. Dort stehen dieselben Zugangsdaten wie in der Lobby. Die Partie läuft weiter. Die Gäste verwenden den normalen Beitritt per Nostr-Code, LAN-IP oder eigenem Raumdienst. Es gibt aktuell keine [öffentliche Spielliste](plan.md#vorschlag-für-öffentliche-partien).
-
 Der neue Gast lädt das Spielfeld seines Teams einschließlich geänderter Erde, Gebäude, Trümmer und laufender Welle. Währenddessen spielt die KI weiter. Nach der Bestätigung übernimmt der Gast einen KI-Platz mit dessen Figur, Guthaben, Erde und Türmen. Gibt es im Team keine KI, kommt ein neuer Platz hinzu. Im Duell teilt der Host die Gäste nach der Zahl menschlicher Spieler zu und ergänzt bei Bedarf auf der Gegenseite eine KI. Insgesamt spielen höchstens 16 Menschen mit.
 
-Ein früherer Platz ist nach einem Abbruch nicht persönlich reserviert. Blut und kleine Bruchstücke bleiben lokale Effekte. Am Ergebnisbildschirm ist der Raum bis zur Revanche geschlossen.
-
-### Über das Internet mit Nostr
-
-1. Wähle **Internetspiel eröffnen** und dann rechts **Code kopieren**. Teile den Code privat mit deinen Gästen.
-2. Deine Gäste wählen **Mit Code beitreten**, fügen den vollständigen Code ein und klicken auf **Beitreten**. Der Code hat 43 Zeichen. Groß- und Kleinschreibung zählen.
-3. Der Code gilt für die aktuelle Lobby und deren Revanchen. Eine neue Lobby bekommt einen eigenen Code. Wer den Code kennt, kann auch der laufenden Partie beitreten.
-
-Ihr braucht kein Benutzerkonto und müsst keine Serveradresse eintragen. Das Spiel erzeugt temporäre Schlüssel und tauscht die verschlüsselten Verbindungsdaten über öffentliche [Nostr-Relays](https://github.com/nostr-protocol/nips/blob/master/01.md) aus. Diese sehen Verbindungsmetadaten wie IP-Adresse und Zeitpunkt. Die eigentliche Partie läuft über WebRTC zwischen Host und Gästen.
-
-WebRTC prüft direkte Wege über STUN und versucht bei Bedarf automatisch einen [öffentlichen TURN-Dienst](https://www.metered.ca/tools/openrelay/). Die öffentlichen Dienste haben keine garantierte Verfügbarkeit. Bei restriktiven Netzwerken kann der Beitritt scheitern, wenn kein Relay erreichbar ist. Prüft bei Problemen den vollständigen Code, die Systemzeit und ob die Partie noch läuft oder die Lobby offen ist.
-
-### Im selben WLAN oder LAN
-
-1. Der Host wählt **LAN-Spiel eröffnen**. Rechts unter **Mitspieler einladen** kopiert er die IPv4-Adresse der gemeinsamen WLAN- oder Kabelverbindung und teilt sie mit den Gästen.
-2. Die Gäste tragen diese Adresse unter **IP des Hosts** ein und wählen **Beitreten**.
-
-Es ist kein zusätzlicher Server nötig. Der Host nimmt Verbindungen auf UDP-Port 28763 an. Erlaube dem Spiel bei Bedarf den Zugriff aufs lokale Netzwerk. Nutze diesen Modus nur in einem vertrauten Netz, da jeder erreichbare LAN-Teilnehmer ohne Code beitreten kann und die Übertragung unverschlüsselt ist. Für einen Test auf demselben Mac starte mit `open -n build/Kirschtal.app` ein zweites Fenster und gib dort `127.0.0.1` ein.
-
-**Wenn der Beitritt scheitert**, prüft zuerst, ob der Host eine LAN-Lobby geöffnet hat. Eine Nostr-Lobby nimmt nur Gäste mit Einladungscode auf. Bei einem VPN muss die IP im Netz der Mitspieler erreichbar sein. Wenn eingehende Verbindungen über den Tunnel scheitern, kann ein Mitspieler im Zielnetz die Lobby eröffnen. Der VPN-Nutzer tritt dann über die LAN-IP dieses Mitspielers bei.
-
-**Auf dem Mac** findest du Kirschtal unter [Systemeinstellungen → Datenschutz & Sicherheit → Lokales Netzwerk](https://support.apple.com/de-de/guide/mac-help/mchla4f49138/mac), sobald macOS die App dort erfasst hat. Beim Öffnen der LAN-Lobby stößt das Spiel die Systemabfrage an, ohne ein Datenpaket zu versenden. Ob der Dialog erscheint, entscheidet macOS. [Apple unterscheidet lokale WLAN- und Ethernet-Netze von VPN-Verbindungen](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy).
-
-### Optionaler eigener Raumdienst
-
-Unter **Eigener Raumdienst …** gibt es weiterhin den Modus für Gruppen mit einem [privaten Raumdienst und TURN](server/README.md#private-internetpartie). Nur dort benötigt ihr dessen Adresse und den sechsstelligen Raumcode.
+Ein früherer Platz ist nach einem Abbruch nicht persönlich reserviert. Blut und kleine Bruchstücke bleiben lokale Effekte. Am Ergebnisbildschirm bleibt der Beitritt bis zur Revanche gesperrt.
 
 ### In der Lobby
 
@@ -154,7 +152,7 @@ Die mitgelieferten Buildskripte laufen auf macOS mit Apple Silicon. Du brauchst 
 
 Der Aufbau nutzt [Godot 4.8 stable](https://godotengine.org/download/archive/4.8-stable/), [godot-cpp 10.0.0](https://github.com/godotengine/godot-cpp/releases/tag/10.0.0-stable), [WebRTC Native 1.2.2](https://github.com/godotengine/webrtc-native/releases/tag/1.2.2-stable) und für die x86-64-Exporte Zig 0.17.1. Nach C++-Änderungen die Mac-Bibliothek mit `./native/build.sh` und die beiden anderen mit `./scripts/cross-build` neu bauen.
 
-Die native Erweiterung verwendet [libsecp256k1 0.8.0](https://github.com/bitcoin-core/secp256k1/releases/tag/v0.8.0) für BIP-340 und ECDH und [Monocypher 4.0.3](https://monocypher.org/download/) für XChaCha20-Poly1305. Die Buildskripte prüfen die Git-Revisionen und die Exporte enthalten die Lizenzen.
+Die native Erweiterung verwendet [libsecp256k1 0.8.0](https://github.com/bitcoin-core/secp256k1/releases/tag/v0.8.0) für BIP-340 und ECDH, [Monocypher 4.0.3](https://monocypher.org/download/) für XChaCha20-Poly1305 und [Mbed TLS 3.6.8 LTS](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8) für den Passwortabgleich per EC-JPAKE. Die Buildskripte prüfen Git-Revisionen und die Prüfsumme des Mbed-TLS-Archivs und die Exporte enthalten die Lizenzen.
 
 Die 30 Grundmodelle und 13 Bruchmodelle liegen fertig in `game/models/`. Zur Neugestaltung der Modelle dient `art/build.py` mit Blender 5.3.1. Beispiel für das Mühlenhaus mit einer lokalen Blender-Installation
 
@@ -183,19 +181,18 @@ done
 ./scripts/godot --resolution 1920x1080 --disable-vsync --script ../tests/performance.gd
 ```
 
-`world_state.gd` rekonstruiert eine laufende Welle mit teilzerstörten Gebäuden, fallenden Trümmern und geöffneten Höhlen. Der Test prüft auch die folgenden Änderungen nach der Übernahme eines KI-Platzes. Die Spieltests prüfen unter anderem Gruben, Überhänge, Brückeneinsturz, Flutung und Abriss. `destruction.gd` vergleicht Öffnungen, fallende Teile und deren Endlage auf zwei versetzten Spielfeldern. `destruction_view.gd` nimmt dieselben Mechaniken in der laufenden 3D-Szene auf. `match.gd` spielt die neun Solowellen mit regulären Käufen, `party.gd` simuliert 16 Plätze einschließlich 15 Bots. `controls.gd` spielt drei Wellen mit Maus-, Trackpad- und Tastaturereignissen und wechselt zwischen automatischem und manuellem Start. `view.gd` prüft Eingaben und nimmt Szenen für die Sichtkontrolle auf. Die beiden Ergebnisbilder werden gezielt angesteuert. Alle [Netztests](server/README.md#automatisierte-tests) laufen separat.
+`world_state.gd` rekonstruiert eine laufende Welle mit teilzerstörten Gebäuden, fallenden Trümmern und geöffneten Höhlen. Der Test prüft auch die folgenden Änderungen nach der Übernahme eines KI-Platzes. Die Spieltests prüfen unter anderem Gruben, Überhänge, Brückeneinsturz, Flutung und Abriss. `destruction.gd` vergleicht Öffnungen, fallende Teile und deren Endlage auf zwei versetzten Spielfeldern. `destruction_view.gd` nimmt dieselben Mechaniken in der laufenden 3D-Szene auf. `match.gd` spielt die neun Solowellen mit regulären Käufen, `party.gd` simuliert 16 Plätze einschließlich 15 Bots. `controls.gd` spielt drei Wellen mit Maus-, Trackpad- und Tastaturereignissen und wechselt zwischen automatischem und manuellem Start. `view.gd` prüft Eingaben und nimmt Szenen für die Sichtkontrolle auf. Die beiden Ergebnisbilder werden gezielt angesteuert. Alle [Netztests](tests/net/README.md#automatisierte-tests) laufen separat.
 
-### Lokale Messungen vom 12. und 14. Dezember 2026
+### Lokale Tests und Messungen vom 12. bis 15. Dezember 2026
 
 | Test | Ergebnis |
 |---|---|
 | M4 Pro, Metal, 1920 × 1080, 4.096 überwiegend ruhende Teile und anfangs 150 Gegner | 60 Bilder/s über 180 Bilder, Bildzeit p95 18,68 ms |
-| Nostr mit zwei Spielinstanzen auf demselben Mac | Beitritt über die öffentlichen Relays und gemeinsamer Partiestart. STUN lieferte eine Adresse, der öffentliche TURN-Dienst antwortete beim Test auf UDP 80 und 443 nicht |
-| Zwei lokale Nostr-Relays, 16 Spielinstanzen, direkt und mit erzwungenem lokalem TURN | Verschlüsselte Vermittlung, ungültige Signaturen verworfen, doppelte Zustellung, Einstieg in der Bauphase mit Geländeabgleich, Wellenstart vor und nach Revanche und Host-Abbruch geprüft |
 | M4 Pro, Metal, 1920 × 1080, zu Beginn 150 Gegner, neuer Blutfluss mit 60 zusätzlichen Niederlagen von Dieben, Brückeneinsturz und 40 Erdarbeiten, zweimal 600 Bilder | Im Mittel 70,9 und 62,7 Bilder/s. Bildzeit p95 21,01 und 21,62 ms. Erdarbeit mit Wegen p95 6,99 und 7,53 ms |
-| LAN ohne Raumdienst, 16 lokale Spielinstanzen | Gleiche Geländeprüfsummen, Übernahme von Turm und Erde nach KI-Vertretung während der Welle, Revanche und Host-Abbruch. Ein weiterer Test prüft einen abgebrochenen Download und zwei gleichzeitige Einstiege während des Wellenstarts |
-| Raumcode über WSS und TURN in zwei getrennten Docker-Netzen mit 100 ms zusätzlicher Umlaufzeit und simulierten 2 % Paketverlust je Richtung | Der Gast übertrug 32 KiB und erhielt alle Daten korrekt zurück |
-| Ein Host, 15 Gäste, alle mit Apfelwirbel im Dauerfeuer, 150 Gegner ohne Grafik, TURN, 100 ms zusätzliche Umlaufzeit, simulierte 2 % Paketverlust je Richtung | 361 wirksame Erdarbeiten in rund 14 s. Kollision und Wege p95 97,13 ms, p99 99,33 ms. Beim Einsturz der Mühle bewegten sich 27 Teile. Alle Gäste bestätigten die 24 verbliebenen Hindernisse, das Gelände und die Gegnerpositionen. |
-| Netzwerkverkehr unter dieser Last | Die regelmäßigen Statusdaten des Hosts summierten sich auf rund 5,15 Mbit/s vor Protokoll und Ereignissen. Das Relay bewegte insgesamt rund 8,4 Mbit/s je Richtung |
+| Passwortgeschütztes Internetspiel über öffentliche Nostr-Relays auf demselben Mac | Partie in der Liste gefunden, mit Passwort beigetreten und gemeinsam gestartet. Eine dritte Instanz empfing die Abmeldung des Hosts. Alle drei Relays lieferten danach die Abmeldung aus. |
+| Lokale Nostr-Relays, 8 gegen 8 über direkte WebRTC-Verbindungen | Nach einem Abbruch übernahm eine KI den Platz. Ein Gast stieg während der Welle auf diesem Platz ein. Nach Spielende kehrte die Gruppe zur Revanche in die Lobby zurück. |
+| Direkte WebRTC-Verbindungen, 16 Spieler, 150 Gegner ohne Grafik | 373 wirksame Erdarbeiten in 13,45 Sekunden. Bei 95 % waren Kollision und Wege nach spätestens 95,21 ms aktualisiert. Alle Gäste bestätigten die gleichen Geländeprüfsummen, Trümmer und Gegnerpositionen. |
+| Linux-Export, zwei Container im isolierten LAN mit eigenen IP-Adressen | Der Gast fand die Lobby und die laufende Partie automatisch. Ohne oder mit falschem Passwort wurde er abgewiesen. Mit Passwort gelangen der Beitritt per IP und der Wiedereinstieg aus der Liste. |
+| LAN, 16 lokale Spielinstanzen | Gleiche Geländeprüfsummen, Übernahme von Turm und Erde nach KI-Vertretung während der Welle, Revanche und Host-Abbruch. Ein weiterer Test prüft einen abgebrochenen Download und zwei gleichzeitige Einstiege während des Wellenstarts |
 
-Die Bildrate gibt einen Durchschnitt an. Einzelne Bilder dauern länger als 16,7 ms. Der Netztest lief auf einem einzigen Rechner. Eine Partie über unabhängige Internetanschlüsse, ein nativer Windows-Test sowie ein grafischer Test auf Linux stehen aus.
+Die Bildrate gibt einen Durchschnitt an. Einzelne Bilder dauern länger als 16,7 ms. Die Spielinstanzen liefen auf einem einzigen Rechner. Die LAN-Suche zwischen getrennten Geräten, eine Partie über unabhängige Internetanschlüsse, ein nativer Windows-Test und ein grafischer Test auf Linux stehen aus.

@@ -131,41 +131,148 @@ func check_sound():
 	await process_frame
 	await process_frame
 
-func run():
-	game=preload("res://main.tscn").instantiate()
-	check(game.blood,"blood enabled by default")
-	check(game.display_locale("system","de_AT")=="de" and game.display_locale("system","pt-BR")=="en","system language")
-	check(game.display_locale("en","de")=="en" and game.display_locale("de","en")=="de","explicit language")
-	root.add_child(game)
+func type_text(value):
+	for character in value:
+		var event=InputEventKey.new()
+		event.unicode=character.unicode_at(0)
+		event.keycode=character.to_upper().unicode_at(0)
+		for down in [true,false]:
+			event.pressed=down
+			root.push_input(event,true)
+
+func check_filters(entries):
+	var ui=game.ui
+	var search=ui.stack.find_children("*","LineEdit",true,false)[0]
+	var available=ui.stack.find_children("*","CheckBox",true,false)[0]
+	var cards=ui.game_rows.get_children()
+	click(center(search))
+	type_text("  kNÖdEL  ")
 	await process_frame
+	check(cards.filter(func(card): return card.visible)==[cards[1]],"live case-insensitive partial match with umlaut")
+	choose("LAN")
 	await process_frame
+	check(ui.empty_list.visible and ui.empty_title.text==tr("Keine passenden Spiele"),"no matching games distinct from empty list")
+	choose("Internet")
+	click(center(available))
+	await process_frame
+	check(cards[1].visible and ui.clear_filters.visible and ui.free_only,"combined filters")
+	await snapshot("multiplayer-filter-"+TranslationServer.get_locale())
+	entries[1].players=16
+	ui.update_games(entries,"")
+	check(ui.empty_list.visible and search.text=="  kNÖdEL  ","full game filtered on live update")
+	entries[1].players=3
+	ui.update_games(entries,"")
+	check(not ui.empty_list.visible and ui.game_rows.get_child(1).visible,"slot reopens with active filters")
+	click(center(ui.clear_filters))
+	await process_frame
+	check(search.text=="" and not available.button_pressed and not ui.clear_filters.visible,"reset filters")
+	check(ui.game_rows.get_children().all(func(card): return card.visible),"reset shows all games")
+	choose("LAN")
+	check(ui.game_rows.get_children().filter(func(card): return card.visible).size()==16,"LAN only")
+	choose("Alle")
+	click(center(available))
+	check(ui.game_rows.get_children().filter(func(card): return card.visible).size()==45,"only games with free slots")
+	click(center(available))
+	await process_frame
+
+func check_browser():
 	choose("Multiplayer")
+	game.stop_browsing()
+	var ui=game.ui
+	var entries=[]
+	var names=["Feierabendrunde","Knödels letzte Hoffnung","Kartoffelkrieg","Kirschgarten","Mühlbach"]
+	for i in 48:
+		entries.append({"id":str(i),"title":names[i] if i<names.size() else "Picknick %d"%i,
+			"lan":i%3==0,"address":"192.168.1.23" if i%3==0 else "","locked":i%3==0,
+			"players":1+i%16,"duel":i%2==0,"wave":i%10,"building":i%3==0})
+	entries[-1].title="W".repeat(32)
+	var state=""
+	entries[1].id=entries[0].id
+	ui.update_games(entries,state)
+	var first=ui.game_rows.get_child(0)
+	entries[1].players=3
+	ui.update_games(entries,state)
+	check(ui.game_rows.get_child(0)==first and ui.game_rows.get_child(1).get_meta("entry").players==3,"refresh one source without overwriting the other")
 	await process_frame
 	await process_frame
-	var ip=game.ui.stack.find_children("*","LineEdit",true,false)[0]
+	var scroll=ui.stack.find_children("*","ScrollContainer",true,false)[0]
+	check(ui.game_rows.get_child_count()==48 and not ui.empty_list.visible,"all LAN and online games listed")
+	check(ui.game_rows.size.x<=scroll.size.x,"long game names fit the list")
+	check(ui.game_rows.get_child(-1).find_children("*","Button",true,false)[0].disabled,"full games disabled")
+	await snapshot("multiplayer-list-"+TranslationServer.get_locale())
+	await check_filters(entries)
+	scroll.scroll_vertical=9999
+	await process_frame
+	check(scroll.scroll_vertical>0,"many games scroll")
+	choose("Direkt mit IP verbinden")
+	await process_frame
+	await process_frame
+	var fields=ui.stack.find_children("*","LineEdit",true,false)
+	check(fields.size()==2 and fields[1].secret,"manual IP with optional password above the scrolling list")
+	var ip=fields[0]
 	ip.text="192.168.1.256"
 	choose("Beitreten")
-	check(game.ui.status.visible and game.state=="home" and not game.room.lan,"bad address remains editable")
+	check(ui.status.visible and not game.room.lan and ip.text=="192.168.1.256","bad address remains editable")
 	for valid in ["10.0.0.1","172.16.0.9","172.31.0.9","192.168.2.2","127.0.0.1","169.254.1.2"]:
 		check(game.room.local_ip(valid),"local address "+valid)
 	for invalid in ["172.15.0.9","172.32.0.9","192.0.2.1","0.0.0.0","::1","10.0.0.1:8765",""]:
 		check(not game.room.local_ip(invalid),"invalid LAN address "+invalid)
 	await process_frame
 	await process_frame
-	choose("Mit Code beitreten")
+	choose("Zurück")
+	game.stop_browsing()
+	ui.update_games(entries,state)
 	await process_frame
 	await process_frame
-	var fields=game.ui.stack.find_children("*","LineEdit",true,false)
-	check(fields.size()==1,"only the invitation is required online")
-	fields[0].text="kein gültiger Code"
 	choose("Beitreten")
-	check(game.ui.status.visible and game.state=="home" and not game.room.nostr,"invalid invitation stays editable")
+	await process_frame
+	await process_frame
+	fields=ui.stack.find_children("*","LineEdit",true,false)
+	check(fields.size()==1 and fields[0].secret,"protected game prompts for password")
+	choose("Beitreten")
+	check(ui.status.visible and not game.room.lan,"empty password cannot start a protected connection")
+	await process_frame
+	await process_frame
+	choose("Zurück")
+	await process_frame
+	await process_frame
+	choose("Spiel erstellen")
+	await process_frame
+	await process_frame
+	fields=ui.stack.find_children("*","LineEdit",true,false)
+	check(fields.size()==2 and fields[0].text!="" and fields[1].secret and fields[1].text=="","default name and optional password")
+	await snapshot("multiplayer-create-"+TranslationServer.get_locale())
+	fields[0].text="  "
+	choose("LAN-Spiel eröffnen")
+	check(ui.status.visible and not game.room.lan,"blank game name rejected")
 	await process_frame
 	await process_frame
 	choose("Zurück")
 	await process_frame
 	await process_frame
 	choose("Zurück")
+	await process_frame
+	await process_frame
+
+func run():
+	game=preload("res://main.tscn").instantiate()
+	check(game.blood,"blood enabled by default")
+	check(game.display_locale("system","de_AT")=="de" and game.display_locale("system","pt-BR")=="en","system language")
+	check(game.display_locale("en","de")=="en" and game.display_locale("de","en")=="de","explicit language")
+	game.room.lan_interfaces=PackedStringArray(["127.0.0.1"])
+	game.room.nostr_relays=PackedStringArray(["ws://127.0.0.1:28768"])
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	var locale=TranslationServer.get_locale()
+	for language in ["de","en"]:
+		TranslationServer.set_locale(language)
+		game.ui.home()
+		await process_frame
+		await process_frame
+		await check_browser()
+	TranslationServer.set_locale(locale)
+	game.ui.home()
 	await process_frame
 	await process_frame
 	seed(8751)
@@ -210,6 +317,8 @@ func run():
 	await process_frame
 	await process_frame
 	key(KEY_ESCAPE)
+	# Let the new HUD finish layout before sending pointer events to the viewport.
+	await process_frame
 	await physics_frame
 	check(not game.paused and not dir.active_stroke,"resume without firing")
 	key(KEY_0)
@@ -217,6 +326,7 @@ func run():
 	key(KEY_9)
 	check(dir.slot==8,"apple on 9")
 	key(KEY_1)
+	check(dir.slot==0,"first tool on 1")
 	click(middle,MOUSE_BUTTON_WHEEL_UP)
 	check(dir.slot==9,"wheel wraps to last tool")
 	click(middle,MOUSE_BUTTON_WHEEL_DOWN)
@@ -228,6 +338,9 @@ func run():
 	key(KEY_V)
 	await physics_frame
 	check(dir.overhead and dir.slot==0,"view change preserves tool")
+	if not dir.overhead:
+		quit(1)
+		return
 	var zoom=dir.distance
 	click(middle,MOUSE_BUTTON_WHEEL_UP)
 	check(dir.distance<zoom and dir.slot==0,"overhead wheel zoom only")
@@ -272,6 +385,9 @@ func run():
 	check(game.auto_wave,"auto enabled in battle")
 	game.set_physics_process(false)
 	await battle(1)
+	if game.state!="play":
+		quit(1)
+		return
 	check(a.roster[1].ready,"auto ready in next build phase")
 	game._physics_process(1./60)
 	check(not game.building and a.wave==2,"no waiting between waves")

@@ -8,5 +8,6 @@ cp LICENSE.artwork.md build/licenses/
 cp .tools/godot-cpp/LICENSE.md build/licenses/LICENSE.godot-cpp
 cp .tools/secp256k1/COPYING build/licenses/LICENSE.secp256k1
 cp .tools/Monocypher/LICENCE.md build/licenses/LICENSE.Monocypher
+cp .tools/mbedtls/LICENSE build/licenses/LICENSE.mbedtls
 scripts/godot --headless --script ../scripts/licenses.gd
 test -s build/licenses/LICENSE.godot-components

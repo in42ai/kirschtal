@@ -1,68 +1,104 @@
 extends RefCounted
-## Nostr carries only short-lived, authenticated WebRTC negotiations. Peer 1
-## owns the lobby. Active gameplay has no dependency on the relay connections.
-
+## Relays store one signed listing per session. All join messages are encrypted
+## for one peer and ephemeral. A connected guest no longer needs a relay.
 signal received(message: Dictionary)
 signal failed(reason: String)
+signal visibility_changed(visible: bool)
 
 const Envelope = preload("res://net/envelope.gd")
-const DEFAULT_RELAYS = ["wss://nos.lol","wss://relay.primal.net","wss://relay.nostr.net"]
-const SUB = "kirschtal"
-const RETRY_MS = 3200
+const Listing = preload("res://net/listing.gd")
+const Relays = preload("res://net/relay_pool.gd")
+const Access = preload("res://net/access.gd")
+const STUN = [{"urls":["stun:stun.cloudflare.com:3478"]}]
 const REFUSALS = {
 	"locked":"Der Raum ist gesperrt. Warte auf die nächste Lobby.",
 	"full":"Alle 16 Plätze sind belegt.",
-	"reject":"Die Verbindung zum Host ist fehlgeschlagen."
+	"reject":"Die Verbindung zum Host ist fehlgeschlagen.",
+	"password":Access.WRONG, "required":Access.REQUIRED, "busy":Access.RETRY
 }
-var _box
+var identity
+var listing := {}
+var _relays
+var _ice: Array
+var _password: PackedByteArray
+var _host: String
 var _hosting: bool
-var _ready := false
+var _opened := false
 var _closed := false
 var _locked := false
 var _next_id := 2
 var _peers := {}
-var _sockets := []
-var _knock_at := 0
-var _ice
+var _challenges := {}
+var _attempts := []
+var _access
+var _request := {}
+var _retry_at := 0
+var _ad := {}
+var _advertised := {}
+var _updated := 0
+var _ack := 0
+var _visible := false
 
 
-func _init(invitation: String, relays: PackedStringArray, servers) -> void:
-	_box = Envelope.new(invitation)
-	_hosting = invitation.is_empty()
-	_ice = servers
-	for url in relays:
-		_sockets.append({"url":url,"ws":null,"retry":0,"subscribed":false,"ready":false})
+func _init(host: String, password: PackedByteArray, relays: PackedStringArray, servers) -> void:
+	_host = host
+	_hosting = host.is_empty()
+	_password = password
+	_ice = STUN if servers == null else servers
+	identity = Envelope.new(host)
+	_relays = Relays.new(relays, {"kinds":[Envelope.KIND], "#p":[identity.pub], "limit":0})
+	_relays.event_received.connect(_incoming)
+	if _hosting:
+		_relays.accepted.connect(_accepted)
+		_relays.subscribed.connect(_advertise.bind(true))
+	else:
+		_request = {"type":"join"}
+		if not password.is_empty():
+			_access = Access.new(host,identity.pub)
+			_request = _access.begin(password)
+		_password.clear()
 
 
-func _servers() -> Array:
-	if _ice!=null: return _ice
-	# Public Static Auth parameters published by https://www.metered.ca/tools/openrelay/
-	var turn := turn_server(["turn:staticauth.openrelay.metered.ca:443",
-		"turn:staticauth.openrelay.metered.ca:80"],"openrelayprojectsecret")
-	return [{"urls":["stun:stun.cloudflare.com:3478"]},turn]
+func _advertise(force := false) -> void:
+	var now := int(Time.get_unix_time_from_system())
+	var data := {} if _locked else listing
+	if not force and now-_updated < (30 if data==_advertised else 2): return
+	# A final withdrawal must be newer than the last active version even if
+	# both happened during the same second.
+	if _ad.is_empty() or data!=_advertised or now-_updated>=30:
+		_updated = maxi(now, _updated+1)
+		_ad = Listing.announcement(identity,data,_updated)
+		_advertised = data.duplicate()
+	_relays.publish(_ad)
 
 
-static func turn_server(urls: Array, secret: String) -> Dictionary:
-	var user := str(int(Time.get_unix_time_from_system())+3600)+":"+Crypto.new().generate_random_bytes(8).hex_encode()
-	var mac := Crypto.new().hmac_digest(HashingContext.HASH_SHA1,
-		secret.to_utf8_buffer(),user.to_utf8_buffer())
-	return {"urls":urls,"username":user,"credential":Marshalls.raw_to_base64(mac)}
+func _accepted(id: String) -> void:
+	if _ad.is_empty() or id!=_ad.id or _closed: return
+	_ack = Time.get_ticks_msec()
+	if not _opened:
+		_opened = true
+		received.emit({"type":"open","id":1})
 
 
 func close() -> void:
+	if _closed: return
+	var withdrawal := ""
+	if _hosting and _relays.ready and not _ad.is_empty() and not _locked:
+		_locked = true
+		_advertise(true)
+		withdrawal = _ad.get("id","")
 	_closed = true
 	_peers.clear()
-	for link in _sockets:
-		if link.ws: link.ws.close()
-	_sockets.clear()
+	_challenges.clear()
+	_password.clear()
+	_relays.close(withdrawal)
 
 
 func timeout_message() -> String:
-	if not _ready: return "Kein Nostr-Relay erreichbar. Prüfe die Internetverbindung."
-	if _peers.is_empty(): return "Keine Antwort vom Host. Prüfe Code, Systemzeit und ob die Lobby noch offen ist."
-	if not _hosting and not _peers[1].has_turn:
-		return "Der Host hat geantwortet. Die Direktverbindung ist gescheitert und für keine Seite liegt eine TURN-Adresse vor."
-	return "Keine WebRTC-Verbindung zum Host. Das Netzwerk oder der Relay-Dienst ist nicht erreichbar."
+	if not _relays.ready: return "Kein Nostr-Relay erreichbar. Prüfe die Internetverbindung."
+	if _hosting: return "Kein Relay hat das Spiel veröffentlicht. Versuche es später erneut."
+	if _peers.is_empty(): return "Keine Antwort vom Host. Aktualisiere die Spielliste."
+	return "Keine direkte Verbindung zum Host möglich. Versucht es mit einem anderen Host."
 
 
 func connected(id: int) -> void:
@@ -79,98 +115,89 @@ func departed(id: int) -> void:
 
 
 func _publish(target: String, msg: Dictionary) -> void:
-	var event: Dictionary = _box.pack(target,msg)
-	if event.is_empty():
-		failed.emit("Die Einladung konnte nicht verschlüsselt werden.")
-		return
-	var frame := JSON.stringify(["EVENT",event])
-	for link in _sockets:
-		if link.ready and link.ws.send_text(frame)!=OK:
-			_reset(link)
-
-
-func _reset(link: Dictionary) -> void:
-	link.ws.close()
-	link.ws = null
-	link.ready = false
-	link.subscribed = false
-	link.retry = Time.get_ticks_msec()+RETRY_MS
-
-
-func _poll_relay(link: Dictionary, now: int) -> void:
-	if not link.ws:
-		if now<link.retry: return
-		link.ws = WebSocketPeer.new()
-		link.ws.heartbeat_interval = 15.
-		link.ws.inbound_buffer_size = 512*1024
-		link.ws.outbound_buffer_size = 512*1024
-		link.retry = now+10000
-		if link.ws.connect_to_url(link.url)!=OK:
-			_reset(link)
-			return
-	var ws: WebSocketPeer = link.ws
-	ws.poll()
-	if ws.get_ready_state()==WebSocketPeer.STATE_CLOSED or (not link.ready and now>link.retry):
-		_reset(link)
-		return
-	if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN: return
-	if not link.subscribed:
-		var query := {"kinds":[Envelope.KIND],"#p":[_box.inbox],"limit":0}
-		if ws.send_text(JSON.stringify(["REQ",SUB,query]))!=OK:
-			_reset(link)
-			return
-		link.subscribed = true
-	for i in mini(32,ws.get_available_packet_count()):
-		var raw := ws.get_packet()
-		if not ws.was_string_packet() or raw.size()>65536: continue
-		var frame = JSON.parse_string(raw.get_string_from_utf8())
-		if frame is not Array or frame.size()<2 or frame[1] is not String or frame[1]!=SUB: continue
-		match frame[0]:
-			"EOSE": link.ready = true
-			"CLOSED":
-				_reset(link)
-				return
-			"EVENT":
-				if frame.size()!=3 or frame[2] is not Dictionary: continue
-				var packet: Dictionary = _box.unpack(frame[2])
-				if packet.is_empty(): continue
-				_incoming(packet.sender,packet.message)
-				if _closed or not link.ws: return
+	var event: Dictionary = identity.pack(target,msg)
+	if not event.is_empty(): _relays.publish(event)
 
 
 func poll() -> void:
 	if _closed: return
+	_relays.poll()
+	if _closed: return
 	var now := Time.get_ticks_msec()
-	for link in _sockets:
-		_poll_relay(link,now)
-		if _closed: return
-	if not _sockets.any(func(link): return link.ready): return
-	if not _ready:
-		_ready = true
-		if _hosting: received.emit({"type":"open","id":1,"code":_box.code})
-	if not _hosting and _peers.is_empty() and now>=_knock_at:
-		_knock_at = now+RETRY_MS
-		_publish("",{"type":"join"})
+	if _hosting:
+		for key in _challenges.keys():
+			if now >= _challenges[key].until: _challenges.erase(key)
+		if _opened and not _locked:
+			var visible := now-_ack < Listing.TTL*1000
+			if _visible!=visible:
+				_visible = visible
+				visibility_changed.emit(visible)
+	if not _relays.ready: return
+	if _hosting:
+		_advertise()
+	elif _peers.is_empty() and now>=_retry_at:
+		if _request.is_empty():
+			failed.emit(REFUSALS.reject)
+			return
+		_retry_at = now+Relays.RETRY_MS
+		_publish(_host,_request)
 	for peer in _peers.values():
 		if peer.send_at and now>=peer.send_at:
-			peer.send_at = now+RETRY_MS
+			peer.send_at = now+Relays.RETRY_MS
 			_publish(peer.key,peer.bundle)
 
 
-func _register(id: int, key: String) -> void:
-	_peers[id] = {"key":key,"connected":false,"send_at":0,"bundle":{"ice":[]},
-		"received_sdp":false,"received_ice":0,"has_turn":false}
+func _register(id: int, key: String, proof := "") -> void:
+	_peers[id] = {"key":key,"connected":false,"send_at":0,"bundle":{"ice":[],"proof":proof},
+		"received_sdp":false,"received_ice":0}
 
 
-# A single relay candidate on either end is enough for a possible TURN path.
-static func _observe_ice(peer: Dictionary, text: String) -> void:
-	if not peer.has_turn and " typ relay " in text.replace("\r"," ").replace("\n"," ")+" ":
-		peer.has_turn = true
+func _join(sender: String, msg: Dictionary) -> void:
+	if not _opened or _locked or _peers.size()>=15:
+		_publish(sender,{"type":"locked" if not _opened or _locked else "full"})
+		return
+	var proof := ""
+	if not _password.is_empty():
+		var now := Time.get_ticks_msec()
+		if msg.type=="join":
+			if not msg.has("one"):
+				_publish(sender,{"type":"required"})
+				return
+			if _challenges.has(sender):
+				_publish(sender,_challenges[sender].message)
+				return
+			while not _attempts.is_empty() and now-_attempts.front()>=10000: _attempts.pop_front()
+			if _attempts.size()>=24 or _challenges.size()>=24:
+				_publish(sender,{"type":"busy"})
+				return
+			_attempts.append(now)
+			var access := Access.new(identity.pub,sender)
+			var challenge := access.challenge(_password,msg)
+			if challenge.is_empty(): return
+			_challenges[sender] = {"access":access, "message":challenge, "until":now+15000}
+			_publish(sender,challenge)
+			return
+		if not _challenges.has(sender): return
+		proof = _challenges[sender].access.confirm(msg)
+		_challenges.erase(sender)
+		if proof.is_empty():
+			_publish(sender,{"type":"password"})
+			return
+	elif msg.type!="join" or msg.has("one"):
+		_publish(sender,{"type":"reject"})
+		return
+	var id := _next_id
+	_next_id += 1
+	_register(id,sender,proof)
+	received.emit({"type":"add","id":id,"ice":_ice})
 
 
-func _incoming(sender: String, msg: Dictionary) -> void:
-	var kind = msg.get("type")
-	if kind is not String: return
+func _incoming(event: Dictionary) -> void:
+	var packet: Dictionary = identity.unpack(event)
+	if packet.is_empty(): return
+	var sender: String = packet.sender
+	var msg: Dictionary = packet.message
+	var kind: String = msg.type
 	var id := 1
 	if _hosting:
 		id = 0
@@ -178,32 +205,31 @@ func _incoming(sender: String, msg: Dictionary) -> void:
 			if _peers[number].key==sender:
 				id = number
 				break
-		if kind=="join":
-			if id: return
-			if _locked or _peers.size()>=15:
-				_publish(sender,{"type":"locked" if _locked else "full"})
-				return
-			id = _next_id
-			_next_id += 1
-			_register(id,sender)
-			received.emit({"type":"add","id":id,"ice":_servers()})
+		if not id:
+			if kind in ["join","proof"]: _join(sender,msg)
 			return
-		if not id or kind!="answer": return
+		if kind!="answer": return
 	else:
 		if REFUSALS.has(kind):
 			failed.emit(REFUSALS[kind])
 			return
+		if kind=="challenge" and _access and _request.get("type")=="join":
+			_request = _access.answer(msg)
+			_retry_at = 0
+			return
 		if kind!="offer": return
+		if _access and not _access.accepted(msg):
+			failed.emit(Access.WRONG)
+			return
 	if msg.get("sdp") is not String or msg.get("ice") is not Array or msg.ice.size()>96: return
 	if not _hosting and _peers.is_empty():
-		if typeof(msg.get("id")) not in [TYPE_INT,TYPE_FLOAT] or msg.id<2 or msg.id>2147483647: return
+		if typeof(msg.get("id")) not in [TYPE_INT,TYPE_FLOAT] or msg.id<2 or msg.id>2147483647 or msg.id!=int(msg.id): return
 		_register(1,sender)
-		received.emit({"type":"open","id":int(msg.id),"ice":_servers()})
+		received.emit({"type":"open","id":int(msg.id),"ice":_ice})
 	if not _peers.has(id) or _peers[id].connected: return
 	var peer: Dictionary = _peers[id]
 	if not peer.received_sdp:
 		peer.received_sdp = true
-		_observe_ice(peer,msg.sdp)
 		received.emit({"type":kind,"id":id,"sdp":msg.sdp})
 	# Bundles include all candidates seen so far, so their order across relays
 	# doesn't matter. Admit the description just once and only new candidates.
@@ -211,16 +237,19 @@ func _incoming(sender: String, msg: Dictionary) -> void:
 		var item = msg.ice[peer.received_ice]
 		peer.received_ice += 1
 		if item is not Array or item.size()!=3 or item[0] is not String or item[2] is not String: continue
-		if typeof(item[1]) not in [TYPE_FLOAT,TYPE_INT]: continue
-		_observe_ice(peer,item[2])
+		if typeof(item[1]) not in [TYPE_FLOAT,TYPE_INT] or item[1]<0 or item[1]>255: continue
 		received.emit({"type":"ice","id":id,"mid":item[0],"index":int(item[1]),"candidate":item[2]})
+
+
+func set_locked(value: bool) -> void:
+	if _locked == value: return
+	_locked = value
+	_challenges.clear()
+	if _relays.ready: _advertise(true)
 
 
 func send(message: Dictionary) -> void:
 	if _closed: return
-	if message.type in ["lock","unlock"]:
-		_locked = message.type=="lock"
-		return
 	var id: int = message.id
 	if not _peers.has(id): return
 	var peer: Dictionary = _peers[id]
@@ -231,12 +260,9 @@ func send(message: Dictionary) -> void:
 			departed(id)
 			return
 		"offer","answer":
-			_observe_ice(peer,message.sdp)
 			peer.bundle.type = message.type
 			peer.bundle.id = id
 			peer.bundle.sdp = message.sdp
 		"ice":
-			_observe_ice(peer,message.candidate)
 			peer.bundle.ice.append([message.mid,message.index,message.candidate])
-	# Coalesce candidates per peer to limit writes on public relays.
 	if peer.bundle.has("sdp"): peer.send_at = Time.get_ticks_msec()+180

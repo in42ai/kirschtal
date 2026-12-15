@@ -33,6 +33,17 @@ var marker
 var stats
 var lineup
 var mute_button
+var game_rows
+var game_scroll
+var search_status
+var empty_list
+var empty_title
+var empty_hint
+var match_count
+var clear_filters
+var search_query=""
+var network_filter="Alle"
+var free_only=false
 
 func _ready():
 	main=get_parent()
@@ -94,6 +105,9 @@ func row(parent,gap=10):
 
 func reset():
 	mute_button=null
+	game_rows=null
+	search_status=null
+	empty_list=null
 	for n in root.get_children():
 		root.remove_child(n)
 		n.queue_free()
@@ -101,7 +115,7 @@ func reset():
 	tools.clear()
 	timer=0
 
-func menu(title,sub):
+func menu(title,sub,width=442):
 	reset()
 	var panel=PanelContainer.new()
 	var bg=style(DARK,34,36)
@@ -109,14 +123,16 @@ func menu(title,sub):
 	bg.shadow_size=24
 	panel.add_theme_stylebox_override("panel",bg)
 	root.add_child(panel)
-	panel.custom_minimum_size.x=442
+	panel.custom_minimum_size.x=width
 	panel.grow_vertical=Control.GROW_DIRECTION_BOTH
-	fill(panel,Vector2(0,.5),Vector2(68,0),Vector2(442,1))
+	fill(panel,Vector2(0,.5),Vector2(68,0),Vector2(width,1))
 	stack=VBoxContainer.new()
 	stack.add_theme_constant_override("separation",13)
 	panel.add_child(stack)
 	label(stack,"K I R S C H T A L     /     D O R F F E S T",15,MINT,true)
-	var heading=label(stack,title,51 if title.contains("\n") else 36,PAPER,true)
+	var header=row(stack,12)
+	var heading=label(header,title,51 if title.contains("\n") else 36,PAPER,true)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.add_theme_constant_override("line_spacing",-8)
 	if sub:
 		var tagline=label(stack,sub,18,MINT)
@@ -124,8 +140,12 @@ func menu(title,sub):
 	status=label(stack,"",17,PINK)
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	status.visible=false
+	return header
 
 func home():
+	search_query=""
+	network_filter="Alle"
+	free_only=false
 	menu("Kirschen\nfür Knödel","Neun Wellen. Eine Schüssel. Ein sehr hungriger Hund.")
 	button(stack,"Solo spielen",main.solo,true)
 	button(stack,"Mit KI spielen",main.local_party)
@@ -136,58 +156,252 @@ func home():
 	button(buttons,"Beenden",main.close_game).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 
 func multiplayer_menu():
-	menu("Multiplayer","Bis zu 16 Spieler im Koop oder im Duell. Die KI kann freie Plätze übernehmen.")
-	label(stack,"Internet über Nostr",18,YELLOW,true)
-	button(stack,"Internetspiel eröffnen",main.host_nostr,true)
-	button(stack,"Mit Code beitreten",nostr_join)
-	label(stack,"Im selben WLAN oder LAN",18,YELLOW,true)
-	button(stack,"LAN-Spiel eröffnen",main.host_lan)
-	var line=row(stack)
-	var ip=LineEdit.new()
-	ip.placeholder_text=tr("IP des Hosts")
-	ip.add_theme_font_size_override("font_size",19)
-	ip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	line.add_child(ip)
-	var join=button(line,"Beitreten",func():
+	var header=menu("Spiele finden","",780)
+	var direct=button(header,"Direkt mit IP verbinden",direct_ip)
+	direct.add_theme_font_size_override("font_size",16)
+	direct.custom_minimum_size=Vector2(210,44)
+	button(header,"Spiel erstellen",create_game,true).custom_minimum_size=Vector2(176,44)
+	game_filters()
+	var info=row(stack)
+	match_count=label(info,"",16,MINT,true)
+	search_status=label(info,"",16,MINT)
+	search_status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(clear_filters)
+	game_scroll=ScrollContainer.new()
+	game_scroll.custom_minimum_size.y=410
+	game_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	game_scroll.follow_focus=true
+	stack.add_child(game_scroll)
+	var content=VBoxContainer.new()
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	game_scroll.add_child(content)
+	empty_list=VBoxContainer.new()
+	empty_list.alignment=BoxContainer.ALIGNMENT_CENTER
+	empty_list.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	empty_list.add_theme_constant_override("separation",10)
+	content.add_child(empty_list)
+	var cherries=TextureRect.new()
+	cherries.texture=preload("res://icon.svg")
+	cherries.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	cherries.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cherries.custom_minimum_size.y=90
+	empty_list.add_child(cherries)
+	empty_title=label(empty_list,"",23,PAPER,true)
+	empty_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	empty_hint=label(empty_list,"",17,MINT)
+	empty_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	game_rows=VBoxContainer.new()
+	game_rows.add_theme_constant_override("separation",8)
+	content.add_child(game_rows)
+	button(stack,"Zurück",main.leave)
+	main.browse_games()
+
+func game_filters():
+	var filters=row(stack,10)
+	var search=LineEdit.new()
+	search.placeholder_text=tr("Spielname suchen …")
+	search.accessibility_name=tr("Spielname suchen …")
+	search.clear_button_enabled=true
+	search.text=search_query
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search.custom_minimum_size.y=46
+	search.add_theme_font_size_override("font_size",18)
+	search.add_theme_color_override("font_color",PAPER)
+	search.add_theme_color_override("font_placeholder_color",MINT)
+	search.add_theme_stylebox_override("normal",style(INK,12,12))
+	filters.add_child(search)
+	search.text_changed.connect(func(value):
+		search_query=value
+		filter_games(true))
+	var networks=row(filters,4)
+	var group=ButtonGroup.new()
+	for source in ["Alle","LAN","Internet"]:
+		var choice=button(networks,source,func():
+			network_filter=source
+			filter_games(true))
+		choice.custom_minimum_size=Vector2(62,44)
+		choice.add_theme_font_size_override("font_size",17)
+		choice.toggle_mode=true
+		choice.button_group=group
+		for state in ["pressed","hover_pressed"]:
+			choice.add_theme_stylebox_override(state,style(MINT,12,9))
+			choice.add_theme_color_override("font_"+state+"_color",INK)
+		choice.button_pressed=source==network_filter
+	var available=CheckBox.new()
+	available.text=tr("Nur freie Plätze")
+	available.button_pressed=free_only
+	available.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	available.add_theme_font_size_override("font_size",17)
+	for state in ["normal","hover","pressed","hover_pressed"]:
+		available.add_theme_stylebox_override(state,style(Color("387065") if state.begins_with("hover") else LEAF,12,9))
+		available.add_theme_color_override("font_"+state+"_color" if state!="normal" else "font_color",PAPER)
+	filters.add_child(available)
+	available.pressed.connect(func():
+		free_only=available.button_pressed
+		filter_games(true))
+	clear_filters=LinkButton.new()
+	clear_filters.text=tr("Filter zurücksetzen")
+	clear_filters.add_theme_color_override("font_color",YELLOW)
+	clear_filters.add_theme_font_size_override("font_size",16)
+	clear_filters.pressed.connect(func():
+		search_query=""
+		network_filter="Alle"
+		free_only=false
+		search.clear()
+		networks.get_child(0).button_pressed=true
+		available.button_pressed=false
+		filter_games(true))
+
+func filter_games(from_input=false):
+	var query=search_query.strip_edges()
+	var shown=0
+	for card in game_rows.get_children():
+		var entry=card.get_meta("entry")
+		card.visible=(query.is_empty() or entry.title.findn(query)>=0) \
+			and (network_filter=="Alle" or entry.lan==(network_filter=="LAN")) \
+			and (not free_only or entry.players<16)
+		if card.visible: shown+=1
+	var total=game_rows.get_child_count()
+	clear_filters.visible=not search_query.is_empty() or network_filter!="Alle" or free_only
+	match_count.text=tr("Spiele: %d / %d")%[shown,total] if clear_filters.visible else tr("Spiele: %d")%total
+	empty_list.visible=shown==0
+	if shown==0:
+		empty_title.text=tr("Keine passenden Spiele" if total else "Noch keine Spiele gefunden")
+		empty_hint.text=tr("Ändere die Suche oder setze die Filter zurück." if total else "Neue Partien erscheinen hier automatisch.")
+	if from_input: game_scroll.scroll_vertical=0
+
+func update_games(entries:Array,status_text:String):
+	if not game_rows: return
+	search_status.text=status_text
+	# Keep the scroll position and keyboard focus when another host updates.
+	var old={}
+	for card in game_rows.get_children():
+		var previous=card.get_meta("entry")
+		old[[previous.lan,previous.id]]=card
+	for i in entries.size():
+		var entry=entries[i]
+		var key=[entry.lan,entry.id]
+		var card=old.get(key)
+		if card and card.get_meta("entry")==entry:
+			old.erase(key)
+		else:
+			entry=entry.duplicate()
+			card=game_card(entry)
+			card.set_meta("entry",entry)
+		game_rows.move_child(card,i)
+	for card in old.values():
+		game_rows.remove_child(card)
+		card.queue_free()
+	filter_games()
+
+func game_name(parent,title):
+	var text=label(parent,"",20,PAPER,true)
+	text.auto_translate_mode=Node.AUTO_TRANSLATE_MODE_DISABLED
+	text.clip_text=true
+	text.max_lines_visible=1
+	text.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	text.text=title
+	text.tooltip_text=title
+	text.mouse_filter=Control.MOUSE_FILTER_PASS
+	return text
+
+func game_card(entry):
+	var card=PanelContainer.new()
+	card.add_theme_stylebox_override("panel",style(Color("1d4340"),14,11))
+	game_rows.add_child(card)
+	var line=row(card,16)
+	var network=label(line,"LAN" if entry.lan else "Internet",15,INK,true)
+	network.custom_minimum_size.x=85
+	network.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	network.add_theme_stylebox_override("normal",style(MINT if entry.lan else YELLOW,10,6))
+	var info=VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation",1)
+	line.add_child(info)
+	game_name(info,entry.title)
+	var progress=tr("Lobby")
+	if entry.wave>0:
+		progress=tr("Baupause vor Welle %d" if entry.building else "Welle %d / 9")%entry.wave
+	var summary=tr("Duell" if entry.duel else "Koop")+"   ·   "+progress
+	if entry.locked: summary+="   ·   "+tr("Mit Passwort")
+	label(info,summary,16,MINT)
+	var slots=label(line,"%d / 16"%entry.players,18,PAPER,true)
+	slots.custom_minimum_size.x=74
+	slots.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var full=entry.players>=16
+	var join=button(line,"Voll" if full else "Beitreten",join_entry.bind(entry))
+	join.custom_minimum_size=Vector2(118,44)
+	join.add_theme_font_size_override("font_size",18)
+	join.disabled=full
+	return card
+
+func field(caption,limit,secret=false):
+	label(stack,caption,17,MINT,true)
+	var input=LineEdit.new()
+	input.accessibility_name=tr(caption)
+	input.max_length=limit
+	input.secret=secret
+	input.custom_minimum_size.y=48
+	input.add_theme_font_size_override("font_size",20)
+	input.add_theme_color_override("font_color",PAPER)
+	input.add_theme_stylebox_override("normal",style(INK,12,12))
+	stack.add_child(input)
+	return input
+
+func create_game():
+	menu("Spiel erstellen","Der Spielname ist im gewählten Netz für alle sichtbar. Modus und KI wählst du in der Lobby.")
+	var title=field("Spielname",32)
+	title.text=tr("Knödels Picknick")
+	title.grab_focus()
+	title.select_all()
+	var password=field("Passwort (optional)",64,true)
+	var open_game=func(lan):
+		var value=title.text.strip_edges()
+		if value.is_empty():
+			note("Gib deinem Spiel einen Namen.")
+			title.grab_focus()
+			return
+		if lan: main.host_lan(value,password.text)
+		else: main.host_nostr(value,password.text)
+	button(stack,"Internetspiel eröffnen",open_game.bind(false),true)
+	button(stack,"LAN-Spiel eröffnen",open_game.bind(true))
+	title.text_submitted.connect(func(_value): password.grab_focus())
+	button(stack,"Zurück",multiplayer_menu)
+
+func direct_ip():
+	menu("LAN-Spiel beitreten","Gib die lokale IPv4-Adresse aus der Lobby des Hosts ein.")
+	var ip=field("IP des Hosts",0)
+	ip.grab_focus()
+	var password=field("Passwort (optional)",64,true)
+	var join=button(stack,"Beitreten",func():
 		if not main.room.local_ip(ip.text.strip_edges()):
 			note("Gib die lokale IPv4-Adresse aus der Lobby des Hosts ein.")
 			ip.grab_focus()
 			return
-		main.join_lan(ip.text))
-	ip.text_submitted.connect(func(_value): join.pressed.emit())
-	button(stack,"Eigener Raumdienst …",private_room).add_theme_font_size_override("font_size",17)
-	button(stack,"Zurück",home)
-
-func nostr_join():
-	menu("Mit Code beitreten","Füge den Einladungscode aus der Lobby des Hosts ein. Groß- und Kleinschreibung zählen.")
-	var line=row(stack)
-	var field=LineEdit.new()
-	field.placeholder_text=tr("Einladungscode")
-	field.add_theme_font_size_override("font_size",18)
-	field.custom_minimum_size.y=50
-	field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	line.add_child(field)
-	button(line,"Einfügen",func():
-		field.text=DisplayServer.clipboard_get().strip_edges()
-		field.grab_focus()
-		field.caret_column=field.text.length())
-	field.grab_focus()
-	var join=button(stack,"Beitreten",func():
-		var token=field.text.strip_edges()
-		if not preload("res://net/envelope.gd").valid_code(token):
-			note("Der Code muss alle 43 Zeichen enthalten.")
-			field.grab_focus()
-			field.select_all()
-			return
-		main.join_nostr(token)
+		main.join_lan(ip.text.strip_edges(),password.text)
 	,true)
-	field.text_submitted.connect(func(_value): join.pressed.emit())
+	ip.text_submitted.connect(func(_value): join.pressed.emit())
+	password.text_submitted.connect(func(_value): join.pressed.emit())
 	button(stack,"Zurück",multiplayer_menu)
 
-func private_room():
-	menu("Eigener Raumdienst","Für Gruppen mit eigenem Server und sechsstelligen Raumcodes.")
-	button(stack,"Raum eröffnen",func(): network(true))
-	button(stack,"Mit Code beitreten",func(): network(false))
+func join_entry(entry):
+	if not entry.locked:
+		main.join_game(entry,"")
+		return
+	menu("Spiel beitreten","")
+	game_name(stack,entry.title)
+	var password=field("Passwort",64,true)
+	password.grab_focus()
+	var join=button(stack,"Beitreten",func():
+		if password.text.is_empty():
+			note("Gib das Passwort der Partie ein.")
+			password.grab_focus()
+			return
+		main.join_game(entry,password.text)
+	,true)
+	password.text_submitted.connect(func(_value): join.pressed.emit())
 	button(stack,"Zurück",multiplayer_menu)
 
 func loading():
@@ -197,40 +411,6 @@ func loading():
 func connecting():
 	menu("Verbinden …","Warte auf die Verbindung zur Lobby.")
 	button(stack,"Abbrechen",main.leave)
-
-func network(host):
-	var tip="Du brauchst einen laufenden Raumdienst. Nach dem Öffnen teilst du seine Adresse und den Raumcode mit deinen Gästen." if host else "Gib den sechsstelligen Raumcode und die Adresse des Raumdienstes ein. Beides bekommst du vom Host."
-	menu("Raum eröffnen" if host else "Mit Code beitreten",tip)
-	var code=LineEdit.new()
-	stack.add_child(code)
-	if not host:
-		code.placeholder_text=tr("Raumcode")
-		code.max_length=6
-		code.add_theme_font_size_override("font_size",24)
-		code.custom_minimum_size.y=52
-		code.grab_focus()
-	label(stack,"Adresse des Raumdienstes",16,MINT)
-	var url=LineEdit.new()
-	url.text=main.url
-	url.placeholder_text=tr("wss://…")
-	url.custom_minimum_size.y=47
-	url.add_theme_font_size_override("font_size",19)
-	stack.add_child(url)
-	var enter=button(stack,"Öffnen" if host else "Beitreten",func():
-		if not host and code.text.strip_edges().length()!=6:
-			note("Der Raumcode hat sechs Zeichen.")
-			return
-		if url.text.strip_edges().is_empty():
-			note("Gib die Adresse des Raumdienstes ein.")
-			return
-		main.connect_room(url.text,"" if host else code.text)
-	,true)
-	if not host: code.text_submitted.connect(func(_value): enter.pressed.emit())
-	else:
-		code.hide()
-		url.grab_focus()
-	url.text_submitted.connect(func(_value): enter.pressed.emit())
-	button(stack,"Zurück",private_room)
 
 func settings():
 	menu("Einstellungen","Der Blutmodus gilt nur für dich. Ausgeschaltet gibt es Konfetti und Feuerwerk.")
@@ -331,31 +511,16 @@ func invite_panel():
 	var box=VBoxContainer.new()
 	box.add_theme_constant_override("separation",10)
 	panel.add_child(box)
-	label(box,"Mitspieler einladen",24,PAPER,true)
-	var help_text=label(box,"Teile die IP im Netz deiner Gäste. Erlaube Kirschtal den Zugriff aufs lokale Netzwerk.",17,MINT)
+	label(box,"Mit Passwort" if main.room.locked else "Ohne Passwort",16,YELLOW,true)
+	game_name(box,main.room.title)
+	var help_text=label(box,"Deine Gäste wählen diese Partie unter „Multiplayer“.",17,MINT)
 	help_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	if main.room.nostr:
-		help_text.text="Schick den Code nur an deine Mitspieler. Sie wählen „Multiplayer“ und dann „Mit Code beitreten“."
-		label(box,"Einladungscode",16,MINT)
-		var token=main.code
-		var value=label(box,token,19,YELLOW,true)
-		value.autowrap_mode=TextServer.AUTOWRAP_ARBITRARY
-		button(box,"Code kopieren",func():
-			DisplayServer.clipboard_set(token)
-			note("Einladungscode kopiert")
-		,true)
-		return
-	if not main.room.lan:
-		help_text.text="Deine Gäste wählen „Eigener Raumdienst …“ → „Mit Code beitreten“ und geben beides ein."
-		label(box,"Raumcode",16,MINT)
-		invite_entry(box,main.code)
-		label(box,"Adresse des Raumdienstes",16,MINT)
-		invite_entry(box,main.url)
-		return
+	if not main.room.lan: return
 	var ips=main.room.addresses
 	if ips.is_empty():
-		help_text.text="Keine private IPv4-Adresse gefunden. Verbinde dich mit dem Heimnetz und öffne das Spiel erneut."
+		help_text.text=tr("Keine private IPv4-Adresse gefunden. Verbinde dich mit dem Heimnetz und öffne das Spiel erneut.")
 	else:
+		help_text.text=tr("Fehlt die Partie unter „Multiplayer“? Teile die IP aus dem Netz deiner Gäste für „Direkt mit IP verbinden“.")
 		var list=ScrollContainer.new()
 		list.custom_minimum_size.y=mini(ips.size(),6)*61
 		list.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -371,9 +536,8 @@ func invite_panel():
 
 func lobby():
 	var host=multiplayer.is_server()
-	var title=tr("Raum %s")%main.code if main.online else "Lokale Partie"
-	if main.room.nostr: title="Internetspiel"
-	if main.room.lan: title="LAN-Spiel"
+	var title="Lokale Partie"
+	if main.online: title="LAN-Spiel" if main.room.lan else "Internetspiel"
 	menu(title,"Wählt eure Seite und macht euch bereit.")
 	if main.online and host: invite_panel()
 	var count=main.humans.size()

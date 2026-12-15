@@ -65,18 +65,21 @@ class Load extends Node:
 		add_child(sync)
 		add_child(arena)
 		var args := OS.get_cmdline_user_args()
+		room.nostr_relays = PackedStringArray([args[0]])
+		room.nostr_ice = []
 		room.failed.connect(_failed)
-		room.opened.connect(func(code):
+		room.opened.connect(func():
 			_setup()
-			print("ROOM ", code))
+			print("ADVERTISED ", room.nostr.identity.pub))
 		room.joined.connect(func():
+			room.joined_lobby()
 			_setup()
 			_ready_on_guest.rpc_id(1))
 		get_tree().create_timer(95).timeout.connect(func(): _failed("Timeout"))
 		if args[1] == "host":
-			room.host(args[0])
+			room.host_nostr("Load", "")
 		else:
-			room.join(args[0], args[1])
+			room.join_nostr({"id":args[1], "title":"Load", "locked":false}, "")
 
 	func _setup() -> void:
 		me = multiplayer.get_unique_id()
@@ -133,7 +136,7 @@ class Load extends Node:
 		for n in ROUNDS:
 			if n==2:
 				# Drop a real building outside the enemy formation while all
-				# clients keep digging. Compare the ruins after packet loss.
+				# clients keep digging. Compare the ruins after the collapse.
 				for uid in arena.props.keys():
 					var mill=arena.props[uid]
 					if mill.kind!="muhlhaus": continue

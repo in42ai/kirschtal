@@ -17,18 +17,33 @@ class Controls extends Node:
 	func _ready() -> void:
 		name = "Controls"
 		game = get_node("/root/Kirschtal")
-		game.room.opened.connect(func(code):
+		game.room.opened.connect(func():
 			game.set_mode(true)
-			print("ROOM ", code))
+			print("ADVERTISED ", game.room.nostr.identity.pub))
 		game.room.failed.connect(func(reason):
 			if phase == "replayed" and "Host" in reason:
 				get_tree().quit()
 			else:
 				_fail(reason))
 		var args := OS.get_cmdline_user_args()
-		if args[2] == "late": phase = "late"
-		game.connect_room(args[0], "" if args[1] == "host" else args[1])
+		game.room.lan_interfaces = PackedStringArray(["127.0.0.1"])
+		game.room.nostr_relays = PackedStringArray([args[0]])
+		game.room.nostr_ice = []
 		get_tree().create_timer(230).timeout.connect(func(): _fail("Timeout in " + phase))
+		if args[1] == "host":
+			game.host_nostr("Match", "")
+			return
+		if args[2] == "late": phase = "late"
+		game.browse_games()
+		while true:
+			for entry in game.games:
+				if not entry.lan and entry.id == args[1] and entry.players < 16:
+					if entry.title != "Match" or entry.locked:
+						_fail("Wrong game listing")
+						return
+					game.join_game(entry, "")
+					return
+			await get_tree().process_frame
 
 	func _fail(reason: String) -> void:
 		push_error(reason)

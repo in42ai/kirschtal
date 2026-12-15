@@ -2,33 +2,21 @@ extends SceneTree
 ## The coordinator runs the production scene on each peer, with loopback-only relays.
 
 func _initialize() -> void:
-	var game = preload("res://main.tscn").instantiate()
-	if OS.has_environment("TEST_NOSTR_TURN_SECRET"):
-		game.room.set_script(TurnRoom)
-		var server := preload("res://net/nostr.gd").turn_server(
-			["turn:127.0.0.1:13484"], OS.get_environment("TEST_NOSTR_TURN_SECRET"))
-		game.room.nostr_ice = [server]
-	else:
-		game.room.nostr_ice = []
-	root.add_child.call_deferred(game)
+	root.add_child.call_deferred(preload("res://main.tscn").instantiate())
 	root.add_child.call_deferred(Controls.new())
 
 
-# The encrypted Nostr events are opaque to the relay. Filter locally before encryption.
-class TurnRoom extends "res://net/room.gd":
-	func _candidate(mid: String, index: int, candidate: String, id: int) -> void:
-		if " typ relay " in candidate + " ":
-			print("TURN_CANDIDATE")
-			super._candidate(mid, index, candidate, id)
-
-
 class Controls extends Node:
+	const TITLE := "Knödels Test"
 	var game
 	var phase := "connect"
 	var witnesses := {}
 
 	func failed(reason: String) -> void:
-		if phase == "host departure" and game.state == "home" and not game.online and "Host" in reason:
+		if phase == "wrong password" and reason == "Falsches Passwort." and not game.online:
+			print("WRONG_PASSWORD_REJECTED")
+			get_tree().quit()
+		elif phase == "host departure" and game.state == "home" and not game.online and "Host" in reason:
 			print("NOSTR_CLOSED")
 			get_tree().quit()
 		else:
@@ -47,14 +35,35 @@ class Controls extends Node:
 		var args := OS.get_cmdline_user_args()
 		var count := int(args[0])
 		var host := args[1] == "host"
-		var late := args[2] == "late"
-		game.room.nostr_relays = args.slice(3)
+		var late := args[1] == "late"
+		var password := OS.get_environment("KIRSCHTAL_TEST_PASSWORD")
+		game.room.nostr_relays = args.slice(2)
+		game.room.nostr_ice = []
+		game.room.lan_interfaces = PackedStringArray(["127.0.0.1"])
 		if host:
-			game.host_nostr()
+			game.host_nostr(TITLE, password)
 			while game.state != "room": await get_tree().process_frame
-			print("ROOM ", game.code)
+			print("NOSTR_ADVERTISED")
 		else:
-			game.join_nostr(args[1])
+			phase = "discover"
+			game.browse_games()
+			while true:
+				var listings: Array = game.games.filter(func(item): return not item.lan)
+				if not listings.is_empty():
+					var entry: Dictionary = listings[0]
+					if listings.size() != 1 or entry.title != TITLE or entry.locked != (password != "") or entry.duel:
+						failed("Wrong or duplicate listing")
+						return
+					if not late or (entry.wave == 1 and entry.building and entry.players == count - 1):
+						print("NOSTR_FOUND ", entry.wave, " ", entry.players)
+						if args[1] == "wrong":
+							phase = "wrong password"
+							game.room.joined.connect(func(): failed("Unauthorized WebRTC connection"))
+							game.join_game(entry, password + "-wrong")
+							return
+						game.join_game(entry, password)
+						break
+				await get_tree().process_frame
 
 		for match_index in 2:
 			phase = "lobby %d" % match_index
@@ -118,6 +127,8 @@ class Controls extends Node:
 			if departing in game.sync._guests(game.mine):
 				failed("Closed channel still receives gameplay")
 				return
+			# A disconnect during map construction can precede the peer-left signal.
+			game.start_wave(2)
 			game.leave()
 			print("NOSTR_COMPLETE")
 			get_tree().quit()

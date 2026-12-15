@@ -2,7 +2,7 @@
 # Apple Silicon, macOS. Leave globally installed engines and templates untouched.
 set -eu
 cd "$(dirname "$0")/.."
-mkdir -p .tools .tools/home .tools/templates build
+mkdir -p .tools/home .tools/templates .tools/net build
 (
     cd .tools
     fetch_verified() {
@@ -14,10 +14,14 @@ mkdir -p .tools .tools/home .tools/templates build
     releases=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
     fetch_verified godot.zip "$releases/Godot_v4.8-stable_macos.arm64.zip" dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a
     fetch_verified templates.tpz "$releases/Godot_v4.8-stable_export_templates.tpz" b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78
+    fetch_verified net/webrtc-native.zip https://github.com/godotengine/webrtc-native/releases/download/1.2.2-stable/godot-extension-webrtc_native.zip 98e9446921740d995bd9ca1be48798dc3c2ceed51e044a25ce18b3cff11f56e5
     ditto -x -k godot.zip .
     unzip -oq templates.tpz templates/macos.zip
+    unzip -oq net/webrtc-native.zip -d ../game
     ./Godot.app/Contents/MacOS/Godot --version
 )
-server/setup.sh
+# Local Nostr relays for multiplayer tests only.
+python3 -m venv .tools/net/venv
+.tools/net/venv/bin/python -m pip install --disable-pip-version-check --only-binary=:all: 'websockets>=17.4,<18'
 native/build.sh
 scripts/godot --headless --import

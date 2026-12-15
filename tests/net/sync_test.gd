@@ -30,12 +30,15 @@ class Probe extends Node:
 		room.failed.connect(_failed)
 		get_tree().create_timer(30).timeout.connect(func(): _failed("Timeout"))
 		var args := OS.get_cmdline_user_args()
+		room.nostr_relays = PackedStringArray([args[0]])
+		room.nostr_ice = []
 		if args[1] == "host":
-			room.opened.connect(func(code): print("ROOM ", code))
-			room.host(args[0])
+			room.opened.connect(func(): print("ADVERTISED ", room.nostr.identity.pub))
+			room.host_nostr("Sync", "")
 		else:
+			room.joined.connect(room.joined_lobby)
 			room.joined.connect(func(): connected.rpc_id(1))
-			room.join(args[0], args[1])
+			room.join_nostr({"id":args[1], "title":"Sync", "locked":false}, "")
 
 	func _failed(reason: String) -> void:
 		if finished and reason.contains("Host"):
