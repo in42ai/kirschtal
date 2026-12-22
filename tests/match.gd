@@ -23,6 +23,7 @@ func run():
 	]
 	var ticks=0
 	var last_wave=0
+	var expected=0
 	while game.state=="play" and ticks<60*2000:
 		if game.building:
 			if a.wave==last_wave:
@@ -30,6 +31,7 @@ func run():
 				quit(1)
 				return
 			last_wave=a.wave
+			expected+=a.wave_size(a.wave)
 			for order in plan[a.wave-1]:
 				game.sync.action(order[0],a.ground(order[1],order[2]))
 				for i in 12: game._physics_process(1./60)
@@ -39,7 +41,7 @@ func run():
 		ticks+=1
 		if ticks%60==0: await process_frame
 	print("RESULT ",game.state,"  wave ",a.wave,"  hp ",a.hp,"  defeated ",a.defeats,"  seconds ",ticks/60)
-	if game.state!="end" or a.wave!=9 or a.hp<=0 or a.defeats!=243:
+	if game.state!="end" or a.wave!=9 or a.hp<=0 or a.defeats!=expected:
 		for e in a.enemies.values(): print("Blocked ",e.at," next ",a.routes.step(e.at))
 		quit(1)
 		return

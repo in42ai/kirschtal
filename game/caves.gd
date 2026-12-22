@@ -37,7 +37,7 @@ func tick():
 		inspect(at,3.)
 
 func brace(id,at):
-	if arena.roster[id].at.distance_to(at)>20. or absf(at.x)>61 or absf(at.z)>61: return
+	if arena.roster[id].at.distance_to(at)>20. or maxf(absf(at.x),absf(at.z))>arena.Terrain.HALF_SIZE-3: return
 	var layers=arena.terrain.layers_at(at.x,at.z)
 	for i in range(0,layers.size()-2,2):
 		var top=layers[i+1]

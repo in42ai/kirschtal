@@ -15,6 +15,7 @@ void Voxels::_bind_methods() {
     ClassDB::bind_method(D_METHOD("water_distance", "x", "z"), &Voxels::water_distance);
     ClassDB::bind_method(D_METHOD("water_mask"), &Voxels::water_mask);
     ClassDB::bind_method(D_METHOD("in_water", "x", "z"), &Voxels::in_water);
+    ClassDB::bind_method(D_METHOD("ballistic_hits", "origin", "velocities", "gravity"), &Voxels::ballistic_hits);
     ClassDB::bind_method(D_METHOD("height_at", "x", "z"), &Voxels::height_at);
     ClassDB::bind_method(D_METHOD("floor_at", "x", "y", "z"), &Voxels::floor_at);
     ClassDB::bind_method(D_METHOD("layers_at", "x", "z"), &Voxels::layers_at);
@@ -53,7 +54,10 @@ double hillside(double x, double z, uint32_t seed) {
     // Seeded folds vanish at the festival lawn, gorge floor and bridge approaches.
     double variation = 0;
     for (int scale : {16, 8, 4}) {
-        int u = int(x + 64) / scale, v = int(z + 64) / scale;
+        // Anchor the noise to the original valley, including across its western
+        // and northern boundaries where the sample coordinates turn negative.
+        double sx = (x + 64) / scale, sz = (z + 64) / scale;
+        int u = int(std::floor(sx)), v = int(std::floor(sz));
         auto sample = [=](int a, int b) {
             uint32_t h = seed ^ (a * 0x9e3779b9u) ^ (b * 0x85ebca6bu) ^ (scale * 0xc2b2ae35u);
             h ^= h >> 16;
@@ -61,7 +65,7 @@ double hillside(double x, double z, uint32_t seed) {
             h ^= h >> 15;
             return (int(h & 65535) - 32768) / 32768.0;
         };
-        double s = ramp(u, u + 1, (x + 64) / scale), t = ramp(v, v + 1, (z + 64) / scale);
+        double s = ramp(u, u + 1, sx), t = ramp(v, v + 1, sz);
         variation += scale * ((1-t) * ((1-s) * sample(u,v) + s * sample(u+1,v))
                                 + t * ((1-s) * sample(u,v+1) + s * sample(u+1,v+1))) / 20;
     }
@@ -74,8 +78,14 @@ double hillside(double x, double z, uint32_t seed) {
     foothills += 4.0 * ramp(31,53,std::abs(x)) * ramp(17,35,north) * (1-ramp(35,47,north));
     double lookout = ramp(6,2.4,std::hypot(x-37,north-20));
     foothills += (10.4-foothills)*lookout;
+    // Keep the original slopes, then ease into broad hills and a lower ridge.
+    double edge = std::max(std::abs(x), std::abs(z));
+    double rim = ramp(64, 80, edge) * (1-ramp(28, 54, north)) * (2.4 + 1.6*variation);
+    double hills = 2.6 + 1.55*std::sin(.12*x + .04*z) + 1.2*std::cos(.114*z - .05*x);
+    rim += ramp(80, Voxels::HALF_SIZE, edge) * (1-ramp(28, 54, north)) * hills;
+    rim -= ramp(80, Voxels::HALF_SIZE, north) * (2.3 + 1.6*std::sin(.13*x + .07*z));
     return ((1-bank) * (gorge + meadows * (1-ramp(0, 17, north))) + bank * foothills)
-             * ramp(12, 22, r);
+             * ramp(12, 22, r) + rim;
 }
 
 constexpr float sky = std::numeric_limits<float>::infinity();
@@ -84,10 +94,10 @@ struct Column {
     int ix, iz;
     float tx, tz;
     Column(float x, float z) {
-        x = std::clamp(x * 2 + 128, 0.f, 256.f);
-        z = std::clamp(z * 2 + 128, 0.f, 256.f);
-        ix = std::min(int(x), 255);
-        iz = std::min(int(z), 255);
+        x = std::clamp(x * 2 + Voxels::ORIGIN, 0.f, float(Voxels::W - 1));
+        z = std::clamp(z * 2 + Voxels::ORIGIN, 0.f, float(Voxels::W - 1));
+        ix = std::min(int(x), Voxels::W - 2);
+        iz = std::min(int(z), Voxels::W - 2);
         tx = x - ix;
         tz = z - iz;
     }
@@ -111,7 +121,9 @@ float Voxels::water_distance(float x, float z) const {
     double lake = (len - 1) * (12. + 3. * u*u / (len*len + .06));
     lake += .52 * std::sin(.46*x + .18*z) + .38 * std::sin(.65*z - .12*x);
     constexpr double bends[][2] = {{36,33}, {40,33.5}, {50,33.5}, {53,32.8},
-                                    {56.5,29.8}, {59,29.4}, {63,31}, {68,31.8}};
+                                    {56.5,29.8}, {59,29.4}, {63,31}, {68,31.8},
+                                    {73,32.2}, {79,31}, {84,31.8}, {90,32.6},
+                                    {96,36.4}, {101,35.7}, {107,31.6}, {111,31}, {116,31.8}};
     double creek2 = 1e9;
     for (size_t i = 1; i < std::size(bends); ++i) {
         double dx = bends[i][0] - bends[i-1][0], dz = bends[i][1] - bends[i-1][1];
@@ -135,7 +147,7 @@ void Voxels::refresh_water() {
     water.fill(0);
     uint8_t *mask = water.ptrw();
     std::vector<int> queue;
-    queue.reserve(4096);
+    queue.reserve(5120);
     auto visit = [&](int x, int z) {
         int cell = z*n + x;
         if (x < 0 || z < 0 || x >= n || z >= n || mask[cell]) return;
@@ -145,7 +157,7 @@ void Voxels::refresh_water() {
         mask[cell] = 255;
         queue.push_back(cell);
     };
-    visit(254,190); // Source at (63, 31).
+    visit(ORIGIN + 2 * (HALF_SIZE - 1), ORIGIN + 2 * 31);
     for (size_t i = 0; i < queue.size(); ++i) {
         int x = queue[i] % n, z = queue[i] / n;
         visit(x-1,z);
@@ -161,10 +173,93 @@ PackedByteArray Voxels::water_mask() {
 }
 
 bool Voxels::in_water(float x, float z) {
-    if (std::abs(x) > 64 || std::abs(z) > 64) return false;
+    if (std::abs(x) > HALF_SIZE || std::abs(z) > HALF_SIZE) return false;
     refresh_water();
-    int ix = std::min(int(x*2+128), W-2), iz = std::min(int(z*2+128), W-2);
+    int ix = std::min(int(x*2+ORIGIN), W-2), iz = std::min(int(z*2+ORIGIN), W-2);
     return water.ptr()[iz * (W-1) + ix] != 0;
+}
+
+// Trace the analytic arcs against the current density field, including roofs
+// and tunnel walls. One local-space normal and flight time per launch velocity.
+PackedVector4Array Voxels::ballistic_hits(Vector3 origin, const PackedVector3Array &velocities, float gravity) {
+    PackedVector4Array result;
+    ERR_FAIL_COND_V(field.empty() || !(gravity > 0) || !std::isfinite(gravity), result);
+    if (velocities.is_empty()) return result;
+    const int count = velocities.size();
+    result.resize(count);
+    result.fill(Vector4(0,0,0,-1));
+    if (!origin.is_finite() || std::abs(origin.x) > HALF_SIZE || std::abs(origin.z) > HALF_SIZE ||
+            origin.y < -10) return result;
+
+    auto sample = [&](Vector3 p) {
+        Column c(p.x,p.z);
+        float y = std::clamp((p.y+10)*2, 0.f, float(H-1));
+        int i = std::min(int(y), H-2);
+        float lo = c.at(*this,i), hi = c.at(*this,i+1);
+        return lo + (y-i)*(hi-lo);
+    };
+    auto contact = [&](Vector3 p, float time) {
+        // The density increases inwards. Centre the gradient across cell seams.
+        const Vector3 x(.02f,0,0), y(0,.02f,0), z(0,0,.02f);
+        Vector3 n(sample(p-x)-sample(p+x), sample(p-y)-sample(p+y), sample(p-z)-sample(p+z));
+        n.normalize();
+        return Vector4(n.x,n.y,n.z,time);
+    };
+    if (sample(origin) > 0) {
+        result.fill(contact(origin,0));
+        return result;
+    }
+
+    constexpr float water_level = WATER_Y*.5f - 10;
+    constexpr float stride = .16f;
+    const float acceleration = std::sqrt(.5f*gravity*stride);
+    const Vector3 *speeds = velocities.ptr();
+    Vector4 *hits = result.ptrw();
+    for (int i = 0; i < count; ++i) {
+        const Vector3 v = speeds[i];
+        if (!v.is_finite()) continue;
+        auto position = [&](float t) {
+            return Vector3(origin.x + v.x*t, origin.y + t*(v.y-.5f*gravity*t), origin.z + v.z*t);
+        };
+        auto descent = [&](float y) {
+            return (v.y + std::sqrt(v.y*v.y + 2*gravity*(origin.y-y))) / gravity;
+        };
+        float end = descent(-10);
+        for (int axis : {0,2}) {
+            if (v[axis] != 0) {
+                float edge = v[axis] > 0 ? HALF_SIZE : -HALF_SIZE;
+                end = std::min(end, (edge-origin[axis])/v[axis]);
+            }
+        }
+        // Never intercept a submerged launch at the water surface.
+        if (origin.y >= water_level) {
+            float t = descent(water_level);
+            Vector3 p = position(t);
+            if (t <= end && in_water(p.x,p.z)) {
+                hits[i] = Vector4(0,1,0,t);
+                end = t;
+            }
+        }
+        const float lateral = std::max(std::abs(v.x),std::abs(v.z));
+        float t = 0;
+        while (t < end) {
+            // Bound displacement on every axis even at the apex of the arc.
+            float speed = std::max(lateral, std::abs(v.y-gravity*t) + acceleration);
+            float next = std::min(end, t + stride/speed);
+            if (next <= t) break; // No representable time increment.
+            if (sample(position(next)) >= 0) {
+                for (int j = 0; j < 10; ++j) {
+                    float mid = (t+next)*.5f;
+                    if (sample(position(mid)) >= 0) next = mid;
+                    else t = mid;
+                }
+                hits[i] = contact(position(next),next);
+                break;
+            }
+            t = next;
+        }
+    }
+    return result;
 }
 
 void Voxels::setup(int64_t seed) {
@@ -177,7 +272,7 @@ void Voxels::setup(int64_t seed) {
     for (int z = 0; z < W; ++z) {
         for (int x = 0; x < W; ++x) {
             int column = z * W + x;
-            double wx = x * .5 - 64, wz = z * .5 - 64;
+            double wx = x * .5 - HALF_SIZE, wz = z * .5 - HALF_SIZE;
             double height = hillside(wx, wz, seed);
             if (wz > 7 && wx > -4) {
                 double d = water_distance(wx,wz);
@@ -202,7 +297,7 @@ void Voxels::setup(int64_t seed) {
         }
     }
     dirty_mesh.set();
-    dirty_hash = UINT64_MAX;
+    dirty_hash.set();
 }
 
 void Voxels::copy_field(const Voxels &source) {
@@ -212,7 +307,7 @@ void Voxels::copy_field(const Voxels &source) {
     supported = source.supported;
     visited.resize(field.size());
     dirty_mesh.set();
-    dirty_hash = UINT64_MAX;
+    dirty_hash.set();
 }
 
 float Voxels::height_at(float x, float z) const {
@@ -250,7 +345,7 @@ PackedFloat32Array Voxels::layers_at(float x, float z) const {
 void Voxels::mark(int x, int z) {
     // A density sample affects eight dual vertices and the adjoining edge faces.
     auto chunk = [](int v) { return std::clamp(v / PATCH, 0, ROW-1); };
-    dirty_hash |= uint64_t(1) << (chunk(z)/2 * SIDE + chunk(x)/2);
+    dirty_hash.set(chunk(z)/2 * SIDE + chunk(x)/2);
     for (int cz = chunk(z-1); cz <= chunk(z+1); ++cz) {
         for (int cx = chunk(x-1); cx <= chunk(x+1); ++cx) {
             dirty_mesh.set(cz * ROW + cx);
@@ -276,7 +371,7 @@ int Voxels::loose_top(int x, int y, int z, const PackedVector3Array &supports, b
     if (thickness > 2.f) return -1;
     float reach = 1.2f + 1.25f * thickness;
     for (Vector3 post : supports) {
-        float dx = post.x - (x*.5f-64), dz = post.z - (z*.5f-64);
+        float dx = post.x - (x*.5f-HALF_SIZE), dz = post.z - (z*.5f-HALF_SIZE);
         if (dx*dx + dz*dz > reach*reach || std::abs(post.y-underside) > 1.5f) continue;
         // Check the actual contact at the post, even on a sloped ceiling.
         Column c(post.x,post.z);
@@ -297,18 +392,18 @@ int Voxels::loose_top(int x, int y, int z, const PackedVector3Array &supports, b
 
 Vector3 Voxels::unstable(Vector3 center, float radius, const PackedVector3Array &supports) const {
     Vector3 result(sky,sky,sky);
-    if (!center.is_finite() || !(radius > 0 && radius <= 128)) return result;
+    if (!center.is_finite() || !(radius > 0 && radius <= HALF_SIZE * 2)) return result;
     // Include the first solid sample just outside the carving sphere.
     float reach = radius + .5f;
     float best = reach*reach;
     auto low = [&](float t) { return int(std::clamp((t-reach)*2, 1.f, float(W-1))); };
     auto high = [&](float t) { return int(std::clamp((t+reach)*2, 0.f, float(W-2))); };
-    for (int z = low(center.z+64); z <= high(center.z+64); ++z) {
-        for (int x = low(center.x+64); x <= high(center.x+64); ++x) {
+    for (int z = low(center.z+HALF_SIZE); z <= high(center.z+HALF_SIZE); ++z) {
+        for (int x = low(center.x+HALF_SIZE); x <= high(center.x+HALF_SIZE); ++x) {
             int bottom = std::max(low(center.y+10),supported[z*W+x]+2);
             for (int y = bottom; y <= std::min(H-2,high(center.y+10)); ++y) {
                 if (field[index(x,y,z)] < 0 || field[index(x,y-1,z)] >= 0) continue;
-                Vector3 p(x*.5f-64, y*.5f-10, z*.5f-64);
+                Vector3 p(x*.5f-HALF_SIZE, y*.5f-10, z*.5f-HALF_SIZE);
                 float dist = center.distance_squared_to(p);
                 if (dist <= best && loose_top(x,y,z,supports,false) >= 0) {
                     best = dist;
@@ -322,8 +417,9 @@ Vector3 Voxels::unstable(Vector3 center, float radius, const PackedVector3Array 
 
 bool Voxels::collapse(Vector3 at, const PackedVector3Array &supports) {
     pieces = Array();
-    if (!at.is_finite() || std::abs(at.x) >= 64 || std::abs(at.z) >= 64 || at.y < -10 || at.y >= 37.75f) return false;
-    int cx = int(std::round(at.x*2))+128, y = int(std::round(at.y*2))+20, cz = int(std::round(at.z*2))+128;
+    if (!at.is_finite() || std::abs(at.x) >= HALF_SIZE || std::abs(at.z) >= HALF_SIZE ||
+            at.y < -10 || at.y >= 37.75f) return false;
+    int cx = int(std::round(at.x*2))+ORIGIN, y = int(std::round(at.y*2))+20, cz = int(std::round(at.z*2))+ORIGIN;
     if (loose_top(cx,y,cz,supports,false) < 0) return false;
     // Break only the local layer, leaving the floor and stacked tunnels intact.
     std::vector<int> cut;
@@ -348,7 +444,7 @@ void Voxels::detach(const std::vector<int> &cells, Vector3 center) {
     std::map<int,Piece> bins;
     for (int i : cells) {
         int x = i / H % W, y = i % H, z = i / (H*W);
-        Vector3 p(x*.5f-64, y*.5f-10, z*.5f-64);
+        Vector3 p(x*.5f-HALF_SIZE, y*.5f-10, z*.5f-HALF_SIZE);
         Piece &bin = bins[index(x/3,y/3,z/3)];
         if (bin.volume == 0) bin.bounds.position = p;
         bin.bounds.expand_to(p);
@@ -404,13 +500,14 @@ void Voxels::crumble(const std::vector<int> &cut, Vector3 center) {
 
 float Voxels::edit(Vector3 center, float radius, bool add, bool preview) {
     if (!preview && !pieces.is_empty()) pieces = Array();
-    if (!center.is_finite() || !(radius > 0 && radius <= 128) ||
-            std::abs(center.x) > 64 || std::abs(center.z) > 64 || center.y < -10 || center.y > 38) return 0;
+    if (!center.is_finite() || !(radius > 0 && radius <= HALF_SIZE * 2) ||
+            std::abs(center.x) > HALF_SIZE || std::abs(center.z) > HALF_SIZE ||
+            center.y < -10 || center.y > 38) return 0;
     // Millimetres throughout. Density is integrated over a 500 mm transition
     // band so overlap and repeat strokes never pay for the same earth twice.
-    const int cx = int(std::round(center.x * 1000)) + 64000;
+    const int cx = int(std::round(center.x * 1000)) + HALF_SIZE * 1000;
     const int cy = int(std::round(center.y * 1000)) + 10000;
-    const int cz = int(std::round(center.z * 1000)) + 64000;
+    const int cz = int(std::round(center.z * 1000)) + HALF_SIZE * 1000;
     const int r = int(std::round(radius * 1000)), reach = r + 500;
     int64_t volume = 0;
     std::vector<int> cut;
@@ -492,7 +589,7 @@ void Voxels::polygonize(int id, Surface &mesh) const {
                 p /= float(count);
                 float natural = ((1-p.z) * ((1-p.x)*ground[a] + p.x*ground[b])
                                 + p.z * ((1-p.x)*ground[c] + p.x*ground[d])) * 0.001f;
-                Vector3 point = (Vector3(x,y,z) + p) * 0.5f - Vector3(64,10,64);
+                Vector3 point = (Vector3(x,y,z) + p) * 0.5f - Vector3(HALF_SIZE,10,HALF_SIZE);
                 float depth = natural - point.y;
                 int i = base+y;
                 ids[i] = int(mesh.vertices.size());
@@ -601,7 +698,7 @@ PackedInt64Array Voxels::section_hashes() {
     PackedInt64Array result;
     result.resize(COUNT);
     for (int i = 0; i < COUNT; ++i) {
-        if ((dirty_hash >> i) & 1) {
+        if (dirty_hash.test(i)) {
             int x0 = i % SIDE * TILE, z0 = i / SIDE * TILE;
             int width = TILE + int(x0 + TILE == W-1), depth = TILE + int(z0 + TILE == W-1);
             uint64_t hash = 14695981039346656037ull;
@@ -613,6 +710,6 @@ PackedInt64Array Voxels::section_hashes() {
         }
         result[i] = hashes[i];
     }
-    dirty_hash = 0;
+    dirty_hash.reset();
     return result;
 }

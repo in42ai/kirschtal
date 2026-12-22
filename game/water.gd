@@ -3,7 +3,6 @@ extends Node3D
 const LEVEL=-1.
 var mask:ImageTexture
 var bank=[]
-var fish=[]
 var world
 
 func setup(arena):
@@ -11,13 +10,14 @@ func setup(arena):
 	name="Mühlbach"
 	var plane=MeshInstance3D.new()
 	plane.mesh=PlaneMesh.new()
-	plane.mesh.size=Vector2(128,128)
+	plane.mesh.size=Vector2.ONE*arena.Terrain.SIZE
 	plane.position.y=LEVEL
 	plane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(plane)
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://water.gdshader")
 	mask=ImageTexture.create_from_image(_image())
+	mat.set_shader_parameter("map_size",arena.Terrain.SIZE)
 	mat.set_shader_parameter("water_mask",mask)
 	world.terrain.set_water_mask(mask)
 	plane.material_override=mat
@@ -26,8 +26,8 @@ func setup(arena):
 	_waterfall()
 	var rng=RandomNumberGenerator.new()
 	rng.seed=world.seed_value+5
-	for i in 560:
-		var x=rng.randf_range(9.,62.)
+	for i in (arena.Terrain.HALF_SIZE-11)*11:
+		var x=rng.randf_range(9.,arena.Terrain.HALF_SIZE-2.)
 		var z=rng.randf_range(19.,48.)
 		var depth=LEVEL-world.terrain.height_at(x,z)
 		if depth<.04 or depth>1.75 or not world.terrain.voxels.in_water(x,z): continue
@@ -39,36 +39,24 @@ func setup(arena):
 		plant.rotation.y=rng.randf()*TAU
 		plant.scale=Vector3.ONE*rng.randf_range(.8,1.14)
 		bank.append(plant)
-	for i in 12:
-		var minnow=Node3D.new()
-		add_child(minnow)
-		var gold=Color("efa642") if i%2 else Color("de6034")
-		world.ball(minnow,Vector3.ZERO,.14,gold).scale=Vector3(.58,.8,1.8)
-		world.ball(minnow,Vector3(0,-.045,.04),.1,world.CREAM).scale=Vector3(.73,.65,1.9)
-		for side in [-1,1]:
-			world.ball(minnow,Vector3(side*.054,.02,.14),.023,Color("19304a"))
-			var fin=world.ball(minnow,Vector3(0,side*.05,-.27),.07,gold)
-			fin.scale=Vector3(.24,.62,1.7)
-			fin.rotation.x=side*.51
-		fish.append(minnow)
 
 func _waterfall():
 	var spring=world.model("quelle")
 	add_child(spring)
-	spring.position=Vector3(64,0,31)
+	spring.position=Vector3(world.Terrain.HALF_SIZE,0,31)
 	var fall=MeshInstance3D.new()
 	fall.mesh=QuadMesh.new()
 	fall.mesh.size=Vector2(3.2,7.53)
 	fall.mesh.subdivide_depth=25
 	fall.mesh.subdivide_width=18
-	fall.position=Vector3(63.92,2.585,32)
+	fall.position=spring.position+Vector3(-.08,2.585,1)
 	fall.rotation.y=-PI*.5
 	fall.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fall.material_override=ShaderMaterial.new()
 	fall.material_override.shader=preload("res://waterfall.gdshader")
 	add_child(fall)
 	var spray=CPUParticles3D.new()
-	spray.position=Vector3(63.,-.91,32.)
+	spray.position=spring.position+Vector3(-1.,-.91,1.)
 	spray.amount=110
 	spray.lifetime=.85
 	spray.preprocess=1.
@@ -92,7 +80,8 @@ func _waterfall():
 	add_child(spray)
 
 func _image():
-	return Image.create_from_data(256,256,false,Image.FORMAT_R8,world.terrain.voxels.water_mask())
+	var side=world.Terrain.SIZE*2
+	return Image.create_from_data(side,side,false,Image.FORMAT_R8,world.terrain.voxels.water_mask())
 
 func _refresh_bank():
 	mask.update(_image())
@@ -107,12 +96,3 @@ func _reshape(center:Vector3,radius:float):
 		if pos.distance_to(center)<radius+.5:
 			bank[i].queue_free()
 			bank.remove_at(i)
-
-func swim(time):
-	for i in fish.size():
-		var f=fish[i]
-		var phase=time*.29+i*.42
-		var radius=4.2+float(i%5)*.8
-		f.position=Vector3(26+radius*sin(phase),-3.1+sin(time*.8+i)*.37,33+radius*.7*cos(phase))
-		f.rotation.y=atan2(cos(phase),-.7*sin(phase))+.17*sin(time*8+i)
-		f.visible=world.terrain.voxels.in_water(f.position.x,f.position.z) and world.terrain.height_at(f.position.x,f.position.z)<f.position.y-.15

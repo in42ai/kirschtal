@@ -53,6 +53,8 @@ def ernte():
     hand(1)
     picker = Part("Pfluecker")
     start = V((.352,.468,-.278))
+    from fair import weapons
+    weapons(start)
     def stick(p):
         p.rod(start+V((-.061,-.12,-.231)),start+V((.065,.11,.271)),.033,WOOD,10)
         p.rod((.386,.53,-.147),(.415,.578,-.011),.046,BRASS,10)

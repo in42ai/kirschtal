@@ -8,12 +8,26 @@ using namespace godot;
 
 void Routes::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_bridge_sections", "mask"), &Routes::set_bridge_sections);
+    ClassDB::bind_method(D_METHOD("set_walkways", "cells"), &Routes::set_walkways);
     ClassDB::bind_method(D_METHOD("set_brush", "center", "radius", "add"), &Routes::set_brush);
     ClassDB::bind_method(D_METHOD("set_lanes", "lanes"), &Routes::set_lanes);
     ClassDB::bind_method(D_METHOD("rebuild", "land", "obstacles", "bridge"), &Routes::rebuild);
     ClassDB::bind_method(D_METHOD("on_road", "pos"), &Routes::on_road);
     ClassDB::bind_method(D_METHOD("step", "pos"), &Routes::step);
     ClassDB::bind_method(D_METHOD("path", "pos"), &Routes::path);
+}
+
+// Timber decks cover a tiny fraction of the map and only change on construction
+// or loss of a bank. Keep the lookup independent of the obstacle indices.
+void Routes::set_walkways(PackedVector3Array cells) {
+    walkways.clear();
+    if (cells.is_empty()) return;
+    walkways.resize(N*N, -100.f);
+    for (int i = 0; i < cells.size(); ++i) {
+        const Vector3 p = cells[i];
+        const int x = int(std::round(p.x)) + ORIGIN, z = int(std::round(p.z)) + ORIGIN;
+        if (x >= 0 && x < N && z >= 0 && z < N) walkways[z*N+x] = p.y;
+    }
 }
 
 // Bake the same polylines as the ground shader once. A shortcut across the
@@ -73,7 +87,7 @@ void Routes::rebuild(Ref<Voxels> land, PackedVector3Array obstacles, bool bridge
         first[col] = int(nodes.size());
         const int x = col % N - ORIGIN, z = col / N - ORIGIN;
         // Interpolate density crossings directly on the half-metre sample lattice.
-        const int u = 128 + x * 2, v = 128 + z * 2;
+        const int u = Voxels::ORIGIN + x * 2, v = Voxels::ORIGIN + z * 2;
         float floor = -10;
         int prev = land->density(u, 0, v);
         for (int i = 1; i <= 96; ++i) {
@@ -90,6 +104,11 @@ void Routes::rebuild(Ref<Voxels> land, PackedVector3Array obstacles, bool bridge
                 (std::abs(x) == 9 || (bridge_sections & (1 << (x + 8))))) {
             if (floor + 1.65f <= 8) nodes.push_back({Vector3(x, floor, z), 8});
             floor = std::max(floor, 9.0f);
+        }
+        if (!walkways.empty() && walkways[col] > floor) {
+            const float top = walkways[col];
+            if (floor + 1.65f <= top-.28f) nodes.push_back({Vector3(x, floor, z), top-.28f});
+            floor = top;
         }
         nodes.push_back({Vector3(x, floor, z), 100});
     }
@@ -137,8 +156,8 @@ void Routes::rebuild(Ref<Voxels> land, PackedVector3Array obstacles, bool bridge
                 if (headroom < 1.65f) work += int(ceil((1.65f-headroom)*4));
                 // The one-metre graph must not step across a half-metre wall
                 // or through a roof between the graph nodes.
-                int mx = 128 + int(from.pos.x + to.pos.x);
-                int mz = 128 + int(from.pos.z + to.pos.z);
+                int mx = Voxels::ORIGIN + int(from.pos.x + to.pos.x);
+                int mz = Voxels::ORIGIN + int(from.pos.z + to.pos.z);
                 int feet = int(std::ceil(20 + from.pos.y + to.pos.y + 1.15f));
                 for (int y = feet; y <= std::min(feet+2, 96); ++y) {
                     if (land->density(mx,y,mz) >= 0) ++work;

@@ -72,10 +72,15 @@ func run():
 	check(oak.parts.size()==n-1 and oak.parts.has("B_2"),"separate branch")
 	a._damage(tree,80,center(oak,"B_1"))
 	check(oak.parts.size()==1 and oak.parts.has("B_0"),"stump remains")
-	var log_id=a.debris.moving.keys()[-1]
-	await advance(100)
-	var log=a.debris.moving[log_id] if a.debris.moving.has(log_id) else a.props[log_id]
-	check(absf(log.body.basis.y.y)<.8,"tree toppled")
+	var log=a.debris.moving.values()[-1]
+	check(log.material=="log" and log.source==tree,"detached trunk")
+	var start_y=log.body.position.y
+	var toppled=false
+	# The trunk can roll past horizontal on the slope before frame 100.
+	for i in 100:
+		await advance(1)
+		if absf(log.body.basis.y.y)<.8: toppled=true
+	check(toppled and log.body.position.y<start_y,"tree toppled")
 	for key in ["S_SE","S_NE","S_NW"]:
 		if house.parts.has(key): a._damage(uid,120,center(house,key))
 	check(not a.props.has(uid) and not copy.props.has(uid),"load-bearing collapse")

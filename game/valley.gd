@@ -5,8 +5,8 @@ const Water = preload("res://water.gd")
 const Terrain = preload("res://terrain/terrain.gd")
 const ENTRY = [Vector2(0,-56),Vector2(-54,-10),Vector2(-17,-41)]
 const LANES = [
-	[Vector2(0,-64),Vector2(-1,-38),Vector2(0,-25),Vector2(2,-16),Vector2(0,-4)],
-	[Vector2(-64,-11),Vector2(-44,-10),Vector2(-34,-6),Vector2(-23,-7),Vector2(-12,-2),Vector2(-4,0)],
+	[Vector2(0,-Terrain.HALF_SIZE),Vector2(0,-64),Vector2(-1,-38),Vector2(0,-25),Vector2(2,-16),Vector2(0,-4)],
+	[Vector2(-Terrain.HALF_SIZE,-11),Vector2(-64,-11),Vector2(-44,-10),Vector2(-34,-6),Vector2(-23,-7),Vector2(-12,-2),Vector2(-4,0)],
 	[Vector2(-21,-55),Vector2(-17,-41),Vector2(-20,-34),Vector2(-14,-30),Vector2(13,-30),
 	Vector2(31,-26),Vector2(40,-18),Vector2(42,-12),Vector2(37,-9),Vector2(23,-10),
 	Vector2(17,-6),Vector2(30,0),Vector2(28,5),Vector2(16,6),Vector2(4,1)]
@@ -16,18 +16,27 @@ const EXTENTS = {
 	"aussicht":Vector3(2,4,2),"kirsche":Vector3(.4,2,.4),"tanne":Vector3(.45,3,.45),
 	"hausblau":Vector3(3.35,3,2.85),"hausrosa":Vector3(3.35,3,2.85),"markt":Vector3(1.95,1.35,1.05),
 	"weide":Vector3(.51,2.5,.51),"birke":Vector3(.34,3,.34),"muhlhaus":Vector3(2.85,3,3.35),
-	"bruecke":Vector3(9,.5,2.15), "stein":Vector3(1,.75,1)
+	"bruecke":Vector3(9,.5,2.15), "stein":Vector3(1,.75,1),
+	"pilze":Vector3(.37,.26,.34),"kuerbis":Vector3(.47,.35,.47),"zaun":Vector3(1.38,.55,.13),
+	"pulverfass":Vector3(.445,.55,.445),"vogelhaus":Vector3(.26,1.06,.22)
 }
-const TOOLS = ["Pflücker","Graben","Erdwall","Kernmühle","Geleekocher","Schneebesen","Brausekessel","Kernkegeln","Apfelwirbel","Bowling-Ei"]
-const TOWERS = ["muehle","gelee","besen","brause"]
-const COST = [40,50,45,75]
-const REACH = [15,10,19,17]
+const GARDEN_HP={"pilze":8,"kuerbis":18,"zaun":40,"pulverfass":18,"vogelhaus":24}
+const TOOLS = ["Pflücker","Graben","Erdwall","Kernmühle","Geleekocher","Schneebesen","Brausekessel","Kernkegeln","Apfelwirbel","Bowling-Ei",
+	"Bienenstock","Eiskanone","Chilikanone","Boxhandschuh","Ventilator","Bananenwerfer"]
+const TOWERS = ["muehle","gelee","besen","brause","bienenstock","eis","chili","box","ventilator","banane"]
+# Keep the 16 selectable tools separate from the network actions for ping,
+# repair, upgrade, sell and prop. Index both lists by tower kind.
+const TOWER_SLOTS = [3,4,5,6,10,11,12,13,14,15]
+const TOWER_ACTIONS = [3,4,5,6,13,14,15,16,17,18]
+const COST = [40,50,45,75,60,55,70,50,65,45]
+const REACH = [15,10,19,17,18,14,13,8,11,12]
 const CHERRY = Color("bc2746")
 const CREAM = Color("fff3d3")
 const MINT = Color("97dc93")
 const HONEY = Color("ffca60")
 const SKY = Color("71cde0")
-const COLORS = [HONEY,Color("d593eb"),SKY,CHERRY]
+const COLORS = [HONEY,Color("d593eb"),SKY,CHERRY,Color("ffb521"),Color("85edff"),
+	Color("ff7326"),Color("ee2646"),Color("79f6dc"),Color("ffea3c")]
 
 var terrain = Terrain.new()
 var routes = Routes.new()
@@ -44,6 +53,7 @@ var knoedel
 var water
 var wheel
 var grass = {}
+var weather=preload("res://weather.gd").new(self)
 var roads: Image
 var random = RandomNumberGenerator.new()
 var show_visuals = true
@@ -105,7 +115,7 @@ func setup_valley(world_seed:int, draw_world:bool):
 	add_child(terrain)
 	terrain.setup(world_seed)
 	routes.set_lanes(LANES)
-	roads=Image.create(512,512,false,Image.FORMAT_RG8)
+	roads=Image.create(Terrain.SIZE*4,Terrain.SIZE*4,false,Image.FORMAT_RG8)
 	for lane in LANES.size():
 		var points=LANES[lane]
 		for i in range(1,points.size()):
@@ -115,11 +125,11 @@ func setup_valley(world_seed:int, draw_world:bool):
 			for j in n:
 				var p=a.lerp(b,float(j)/n)
 				if abs(p.x)<9 and abs(p.y+30)<2 and lane==2: continue
-				var center=Vector2i((p+Vector2(64,64))*4)
+				var center=Vector2i((p+Vector2.ONE*Terrain.HALF_SIZE)*4)
 				for k in range(-9,10):
 					for l in range(-9,10):
 						var q=center+Vector2i(k,l)
-						if q.x<0 or q.y<0 or q.x>=512 or q.y>=512: continue
+						if q.x<0 or q.y<0 or q.x>=roads.get_width() or q.y>=roads.get_height(): continue
 						var f=clampf((8.5-sqrt(k*k+l*l))*.5,0,1)
 						var c=roads.get_pixelv(q)
 						if lane==1: c.g=maxf(c.g,f)
@@ -159,6 +169,8 @@ func setup_valley(world_seed:int, draw_world:bool):
 		if _clear(p,4): put("birke" if i%3 else "stein",p,random.randf()*TAU)
 	for xz in [Vector2(-12,6),Vector2(11,10),Vector2(-18,10),Vector2(-35,8)]:
 		put("kirsche",ground(xz.x,xz.y))
+	_woodland()
+	_orchard()
 	if show_visuals:
 		water=Water.new()
 		add_child(water)
@@ -168,8 +180,55 @@ func setup_valley(world_seed:int, draw_world:bool):
 	terrain.restored.connect(_reshape)
 	rebuild()
 
+# Kept off the roads. A pair of powder barrels can still reach passing thieves.
+func _orchard():
+	for xz in [Vector2(-1.4,-19),Vector2(-3.4,-18),Vector2(-25,-3),Vector2(-23,-4),
+			Vector2(20,-1),Vector2(22,-1)]:
+		var at=ground(xz.x,xz.y)
+		if _clear(at,.65) and _level(at,.42,.42): put("pulverfass",at)
+	for spot in [Vector2(-16,7),Vector2(-19,7),Vector2(11,14),Vector2(14,14),
+			Vector2(-42,6),Vector2(-39,6),Vector2(-36,6),Vector2(45,18)]:
+		var at=ground(spot.x,spot.y)
+		if _clear(at,1.34) and _level(at,1.23,.12): put("zaun",at)
+	for spot in [Vector2(-11,7),Vector2(14,7),Vector2(-19,11),Vector2(-34,9),Vector2(37,18)]:
+		var at=ground(spot.x,spot.y)
+		if _clear(at,.37) and _level(at,.15,.15): put("vogelhaus",at)
+	var rng=RandomNumberGenerator.new()
+	rng.seed=seed_value+505
+	for anchor in [Vector2(-16,8),Vector2(-37,6),Vector2(14,13),Vector2(41,17),
+			Vector2(-17,-18),Vector2(25,-18),Vector2(-42,15),Vector2(-64,-14),
+			Vector2(54,48),Vector2(64,-43),Vector2(-87,39),Vector2(18,70)]:
+		for i in 6:
+			var pt=anchor+Vector2(rng.randf_range(-4,4),rng.randf_range(-3,4))
+			var at=ground(pt.x,pt.y)
+			if _clear(at,.6) and _level(at,.38,.38):
+				put("kuerbis" if i%3==1 else "pilze",at)
+
+func _level(at:Vector3,width:float,depth:float):
+	for x in [at.x-width,at.x+width]:
+		for z in [at.z-depth,at.z+depth]:
+			if absf(terrain.height_at(x,z)-at.y)>.19: return false
+	return true
+
+# Small groves with clearings between them, leaving room to build at the rim.
+func _woodland():
+	var rng=RandomNumberGenerator.new()
+	rng.seed=seed_value+381
+	# Keep the original woodland belt and stagger the outer groves around it.
+	for radius in [71.,Terrain.HALF_SIZE-12.]:
+		var count=roundi(radius*2./25.)
+		for side in 4:
+			for i in count:
+				var x=(i-(count-1)*.5)*25.+rng.randf_range(-6.,6.)
+				var center=Vector2(x,radius+rng.randf_range(-3.,3.))
+				for j in 6:
+					var pos=(center+Vector2(rng.randf_range(-8.,8.),rng.randf_range(-6.,6.))).rotated(side*PI*.5)
+					var at=ground(pos.x,pos.y)
+					if not _clear(at,3.): continue
+					put("stein" if j==0 else ("birke" if j%3==0 else "tanne"),at,rng.randf()*TAU)
+
 func _clear(pos:Vector3, margin:float):
-	var c=roads.get_pixelv(Vector2i((Vector2(pos.x,pos.z)+Vector2(64,64))*4))
+	var c=roads.get_pixelv(Vector2i((Vector2(pos.x,pos.z)+Vector2.ONE*Terrain.HALF_SIZE)*4))
 	if c.r+c.g>0 or pos.length()<10 or terrain.voxels.water_distance(pos.x,pos.z)<1.25: return false
 	for p in props.values():
 		if pos.distance_squared_to(p.at)<pow(p.extent.x+margin,2): return false
@@ -191,7 +250,7 @@ func put(kind:String,at:Vector3,yaw=0.,owner_id=0,uid=-1):
 	var extent=EXTENTS.get(kind,Vector3(1,1.3,1))
 	var art=Node3D.new()
 	body.add_child(art)
-	var health=210 if tower>=0 else (450 if extent.x>1.5 else 110)
+	var health=210 if tower>=0 else GARDEN_HP.get(kind,450 if extent.x>1.5 else 110)
 	var p={"kind":kind,"at":at,"extent":extent,"body":body,"art":art,
 		"hp":health,"maxhp":health,"tower":tower,"owner":owner_id,"level":1,"cool":0.}
 	props[uid]=p
@@ -204,6 +263,7 @@ func put(kind:String,at:Vector3,yaw=0.,owner_id=0,uid=-1):
 			if kind=="stein": ball(art,Vector3.UP*.38,1.05,Color("8f8878")).scale.y=.83
 			else: art.add_child(model(kind))
 	p.rotor=art.find_child("Rotor",true,false)
+	if tower>=0 and show_visuals: weather.illuminate(p)
 	routes_dirty=true
 	return uid
 
@@ -246,6 +306,8 @@ func _dress_lawn():
 func _skyline():
 	var peaks=model("alpen")
 	add_child(peaks)
+	# The mountain apron in the model starts just inside the original 64 m rim.
+	peaks.scale=Vector3(Terrain.HALF_SIZE/64.,1.,Terrain.HALF_SIZE/64.)
 	for part in peaks.find_children("*","MeshInstance3D",true,false):
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -317,8 +379,8 @@ func _meadow():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		mesh.surface_set_material(0,wind)
 		meshes.append(mesh)
-	for z in range(-64,64,16):
-		for x in range(-64,64,16):
+	for z in range(-Terrain.HALF_SIZE,Terrain.HALF_SIZE,16):
+		for x in range(-Terrain.HALF_SIZE,Terrain.HALF_SIZE,16):
 			_seed_patch(Vector2i(x,z),meshes,clusters)
 
 func _seed_patch(key,meshes,clusters):
@@ -328,7 +390,7 @@ func _seed_patch(key,meshes,clusters):
 	for i in 1152:
 		var x=key.x+rng.randf()*15.99
 		var z=key.y+rng.randf()*15.99
-		var pixel=roads.get_pixelv(Vector2i((Vector2(x,z)+Vector2(64,64))*4))
+		var pixel=roads.get_pixelv(Vector2i((Vector2(x,z)+Vector2.ONE*Terrain.HALF_SIZE)*4))
 		if pixel.r+pixel.g>.25 or x*x+z*z<14: continue
 		var pos=ground(x,z)
 		if pos.y<Water.LEVEL+.25 or absf(pos.y-terrain.height_at(x+.3,z))>.18 or absf(pos.y-terrain.height_at(x,z+.3))>.18: continue

@@ -90,6 +90,11 @@ func run() -> void:
 	preview.set_lanes(a.LANES)
 	var landing := Vector3(-8,9,-30)
 	preview.rebuild(a.terrain.voxels, PackedVector3Array(), true)
+	for x in [-111,111]:
+		for z in [-111,111]:
+			var corner := Vector3(x,a.terrain.height_at(x,z),z)
+			var path := preview.path(corner)
+			check(path[0].is_equal_approx(corner) and path[-1]==Vector3.ZERO, "No route from %s" % corner)
 	var full := preview.path(landing)
 	check(full.has(Vector3(3,9,-30)), "Full bridge not traversed")
 	preview.set_bridge_sections(0x1ffff & ~(7 << 10))
@@ -124,6 +129,12 @@ func run() -> void:
 	check(runner.at.y < -3, "Runner did not fall into new crater")
 	reach("Deep crater", runner)
 	check(first_dig>=2., "Crater needs a warning before a dig")
+
+	reset_field()
+	# Successive blasts can leave a shaft deeper than one digging stroke.
+	for i in 6: a.terrain.edit(Vector3(8,-i*1.35,0),1.7,false)
+	a.rebuild()
+	reach("Deep shaft",spawn(a.ground(8,0)))
 
 	reset_field()
 	a.terrain.edit(Vector3(9,-5,0),2.4,false)

@@ -133,7 +133,7 @@ class Probe extends Node:
 			times.append(Time.get_ticks_usec() - start)
 		else:
 			if multiplayer.get_unique_id() == 2 and tick == FAULT_AT:
-				land.edit(Vector3(40,land.height_at(40,40),40), 2.5, false)
+				land.edit(Vector3(104,land.height_at(104,104),104), 2.5, false)
 			ready_for_batch.rpc_id(1,tick,land.section_hashes())
 
 	@rpc("authority", "reliable")

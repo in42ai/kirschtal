@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, diffuse_burley, specular_schlick_ggx;
 
+uniform float map_size;
 uniform sampler2D water_mask : filter_linear, repeat_disable;
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
 
@@ -11,7 +12,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 uv = p / 128.0 + 0.5;
+	vec2 uv = p / map_size + 0.5;
 	// Continue the surface half a cell into the bank to meet the rounded ground mesh.
 	float wet = texture(water_mask, uv).r;
 	if (wet < 0.01) { discard; }

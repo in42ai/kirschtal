@@ -8,7 +8,7 @@ from run import run_peers, wait_for
 
 
 def check_terrain(host, guests, join):
-    wait_for(*host, r"COMPLETE 384 edits, 1 repaired section, 64 matched hashes", 95)
+    wait_for(*host, r"COMPLETE 384 edits, 1 repaired section, 196 matched hashes", 95)
     print(host[0].read_text())
     for log, proc in [host, *guests]:
         status = proc.wait(timeout=10)

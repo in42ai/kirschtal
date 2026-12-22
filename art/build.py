@@ -30,11 +30,24 @@ from village import haus, backstube, scheune, glockenturm, aussicht
 from towers import muehle, gelee, besen, brause
 from characters import laeufer, sieb, segler, sahne, tante, spieler
 from harvest import ernte, bowlingei
+from woodland import hase, goldhase, reh, waschbaer
+from river import baer, fisch
+from raiders import maulwurf, holzfaeller, schleim, tropf, ballon, riese, gepaeck
+from specials import bienenstock, eis, chili, box, ventilator, banane
+from picnic import laufhund
+from fair import schatz
+from clearing import biber, damm, pilze, kuerbis, zaun, pulverfass, vogelhaus, laterne
 
 BUILDERS = (knoedel, laeufer, sieb, segler, sahne, tante, spieler, ernte, bowlingei,
             muehle, gelee, besen, brause, haus, backstube, scheune,
             glockenturm, aussicht, kirsche, tanne, alpen,
-            weide, birke, schilf, seerose, markt, muhlhaus, hausblau, hausrosa, quelle)
+            weide, birke, schilf, seerose, markt, muhlhaus, hausblau, hausrosa, quelle,
+            hase, goldhase, reh, waschbaer, baer, fisch,
+            biber, damm, pilze, kuerbis, zaun, pulverfass, vogelhaus, laterne,
+            schatz,
+            laufhund,
+            bienenstock, eis, chili, box, ventilator, banane,
+            maulwurf, holzfaeller, schleim, tropf, ballon, riese, gepaeck)
 
 
 def palette():
@@ -96,6 +109,8 @@ def proof(path, models, view):
             o.rotation_mode = 'XYZ'
             o.rotation_euler.z += view
             o.location *= scale
+            if name == "fisch":  # Its origin is the centre of buoyancy.
+                o.location.z += 1.25
             o.location.rotate(o.rotation_euler)
             o.location += V(((i%cols-(cols-1)/2)*4.5, ((rows-1)/2-i//cols)*8, 0))
     bpy.ops.mesh.primitive_plane_add(size=200)

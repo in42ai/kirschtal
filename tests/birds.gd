@@ -73,8 +73,9 @@ func run():
 	for f in 12: await physics_frame
 	check(wing.position.length()>.12,"wing motion")
 	await capture("feuerwerk",at,Vector3(1.6,.24,4.85))
+	arena.blood=true
 	birds.defeat(Vector3(0,0,-6),0,true)
-	check(effects.get_child(1).get_child_count()==6,"five bouncing drops and spray")
+	check(effects.get_child(1).get_child(0).multimesh.instance_count==1024,"one batch of melting droplets")
 	var remains=birds.burst.remains.bodies
 	check(remains.get_child_count()==3,"persistent model pieces are separate from the spray")
 	for f in 10: await physics_frame
@@ -96,7 +97,9 @@ func run():
 	arena.age+=.2
 	birds.tick(.2)
 	check(birds.flock[0].visible and birds.positions.has(0) and birds.positions[0]!=at,"respawn on current flight path")
-	await create_timer(3.4).timeout
+	await create_timer(3.3).timeout
+	check(effects.get_child_count()>0,"large drops finish melting after the confetti")
+	await create_timer(.7).timeout
 	check(effects.get_child_count()==0,"temporary effects cleaned up")
 	check(remains.get_child_count()>0,"model parts persist after spray")
 	print("Flock and burst failures ",failures)

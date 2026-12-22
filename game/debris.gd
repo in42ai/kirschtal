@@ -252,7 +252,7 @@ func tick(dt):
 					piece.hit[-id-1]=true
 					arena._hit(id,clampf(piece.speed*piece.body.mass,20.,180.),pos)
 		piece.rest=piece.rest+dt if piece.speed<.24 else 0.
-		var gone=pos.y< -11 or absf(pos.x)>63 or absf(pos.z)>63
+		var gone=pos.y< -11 or maxf(absf(pos.x),absf(pos.z))>arena.Terrain.HALF_SIZE-1
 		var landed=body.sleeping or piece.rest>=.52
 		if piece.material=="earth" and elapsed>.45 and body.get_contact_count()>0:
 			landed=landed or pos.y-arena.terrain.floor_at(pos.x,pos.y+.2,pos.z)<piece.size.length()*.55

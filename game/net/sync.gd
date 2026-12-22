@@ -161,6 +161,22 @@ func _act(slot: int, at: Vector3) -> void:
 		a.act(id, slot, at)
 
 
+func choose(item: int, milestone: int = 0) -> void:
+	if not _local: return
+	if multiplayer.is_server():
+		_local.fair.choose(1, item, milestone)
+	elif _can_send(1):
+		_choose.rpc_id(1, item, milestone)
+
+
+@rpc("any_peer", "reliable")
+func _choose(item: int, milestone: int) -> void:
+	if not multiplayer.is_server(): return
+	var id := multiplayer.get_remote_sender_id()
+	var a = _arena_for(id)
+	if a: a.fair.choose(id, item, milestone)
+
+
 func _notify(id: int, text: String) -> void:
 	if id == 1:
 		message.emit(text)
@@ -236,10 +252,16 @@ func _get_pos(buf: StreamPeerBuffer) -> Vector3:
 func _pack(a) -> PackedByteArray:
 	var out := StreamPeerBuffer.new()
 	out.put_float(a.age)
-	out.put_u16(a.hp)
-	out.put_u16(a.waiting)
-	out.put_u16(a.sent)
-	out.put_u16(a.defeats)
+	out.put_u32(a.hp)
+	out.put_u32(a.waiting)
+	out.put_u32(a.sent)
+	out.put_u32(a.defeats)
+	out.put_u8(a.guard.phase)
+	out.put_u8(roundi(a.guard.rage))
+	if a.guard.phase != a.guard.WATCH:
+		_put_pos(out, a.guard.at)
+		out.put_float(a.guard.yaw)
+		out.put_float(a.guard.ends)
 	out.put_u8(int(a.pit != null))
 	if a.pit != null:
 		_put_pos(out, a.pit.at)
@@ -251,7 +273,7 @@ func _pack(a) -> PackedByteArray:
 		out.put_float(p.yaw)
 		out.put_16(p.hp)
 		out.put_u16(roundi(maxf(0, p.down) * 100))
-		out.put_u16(p.gold)
+		out.put_u32(p.gold)
 		out.put_float(p.earth)
 		out.put_u32(p.get("ack", 0))
 		out.put_u8(p.slot | (16 if p.shooting else 0) | (32 if p.fill else 0) | (64 if p.impact else 0))
@@ -265,13 +287,15 @@ func _pack(a) -> PackedByteArray:
 	out.put_u16(a.enemies.size())
 	for id in a.enemies:
 		var e = a.enemies[id]
-		out.put_u16(id)
+		out.put_u32(id)
 		_put_pos(out, e.at)
 		out.put_8(roundi(e.yaw * 40))
-		out.put_u16(ceili(e.hp))
+		out.put_u32(ceili(e.hp))
 		out.put_u8(clampi(roundi(e.anger * 100), 0, 255))
 		out.put_u8(clampi(roundi(e.slow * 50), 0, 255))
 		out.put_u8(clampi(roundi(e.rush * 50), 0, 255))
+		out.put_u8(clampi(roundi(e.cool * 100), 0, 255))
+		out.put_u8(clampi(roundi(e.skill * 20), 0, 255))
 	# Body creation and the exact resting pose travel on the reliable channel.
 	# During the fall only send centimetres and a quantised unit quaternion.
 	out.put_u16(a.debris.moving.size())
@@ -284,7 +308,7 @@ func _pack(a) -> PackedByteArray:
 	for uid in a.props:
 		var prop = a.props[uid]
 		if prop.hp < prop.maxhp:
-			out.put_u16(uid)
+			out.put_u32(uid)
 			out.put_u16(ceili(prop.hp))
 	return out.data_array
 
@@ -296,10 +320,16 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 	var buf := StreamPeerBuffer.new()
 	buf.data_array = bytes
 	_local.age = buf.get_float()
-	_local.hp = buf.get_u16()
-	_local.waiting = buf.get_u16()
-	_local.sent = buf.get_u16()
-	_local.defeats = buf.get_u16()
+	_local.hp = buf.get_u32()
+	_local.waiting = buf.get_u32()
+	_local.sent = buf.get_u32()
+	_local.defeats = buf.get_u32()
+	_local.guard.phase = buf.get_u8()
+	_local.guard.rage = buf.get_u8()
+	if _local.guard.phase != _local.guard.WATCH:
+		_local.guard.at = _get_pos(buf)
+		_local.guard.yaw = buf.get_float()
+		_local.guard.ends = buf.get_float()
 	if buf.get_u8():
 		var at := _get_pos(buf)
 		if _local.pit != null:
@@ -313,7 +343,7 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 		var yaw := buf.get_float()
 		p.hp = buf.get_16()
 		p.down = buf.get_u16() * 0.01
-		p.gold = buf.get_u16()
+		p.gold = buf.get_u32()
 		p.earth = buf.get_float()
 		var ack := buf.get_u32()
 		var flags := buf.get_u8()
@@ -342,13 +372,15 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 		if _local.fruit.eggs.has(id):
 			_local.fruit.eggs[id].target = at
 	for i in buf.get_u16():
-		var id := buf.get_u16()
+		var id := buf.get_u32()
 		var pos := _get_pos(buf)
 		var yaw := buf.get_8() * 0.025
-		var hp := buf.get_u16()
+		var hp := buf.get_u32()
 		var anger := buf.get_u8() * 0.01
 		var slow := buf.get_u8() * 0.02
 		var rush := buf.get_u8() * 0.02
+		var cool := buf.get_u8() * 0.01
+		var skill := buf.get_u8() * 0.05
 		# Reliable spawn and defeat messages may race this transient sample.
 		if _local.enemies.has(id):
 			var e = _local.enemies[id]
@@ -358,6 +390,8 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 			e.anger = anger
 			e.slow = slow
 			e.rush = rush
+			e.cool = cool
+			e.skill = skill
 	for i in buf.get_u16():
 		var uid := buf.get_u32()
 		var pos := _get_pos(buf)
@@ -365,7 +399,7 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 		if _local.debris.moving.has(uid):
 			_local.debris.moving[uid].target = Transform3D(Basis(rot),pos)
 	while buf.get_available_bytes() > 0:
-		var uid := buf.get_u16()
+		var uid := buf.get_u32()
 		var hp := buf.get_u16()
 		if _local.props.has(uid):
 			_local.props[uid].hp = hp

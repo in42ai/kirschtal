@@ -21,6 +21,7 @@ var border
 var path_mesh
 var clock=0.
 var slot=8
+var tower=-1
 var hands=preload("res://avatar.gd").new()
 var tap=false
 var swipe=0.
@@ -109,10 +110,11 @@ func select(index):
 	if slot==index: return
 	slot=index
 	player.slot=index
+	tower=arena.TOWER_SLOTS.find(slot)
 	if ghost: ghost.queue_free()
 	ghost=null
-	if slot>=3 and slot<=6:
-		ghost=arena.model(arena.TOWERS[slot-3])
+	if tower>=0:
+		ghost=arena.model(arena.TOWERS[tower])
 		for part in ghost.find_children("*","MeshInstance3D",true,false):
 			part.transparency=.38
 			part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -148,7 +150,7 @@ func center_bowl():
 
 func _scroll(steps):
 	if overhead:
-		distance=clampf(distance+steps*4.,12.,86.)
+		distance=clampf(distance+steps*4.,12.,arena.Terrain.SIZE*.75)
 	else:
 		select(posmod(slot+int(steps),arena.TOOLS.size()))
 
@@ -170,7 +172,7 @@ func handle(event):
 				swipe=fmod(swipe,48.)
 		return
 	if event is InputEventMagnifyGesture and overhead:
-		distance=clampf(distance/event.factor,12.,86.)
+		distance=clampf(distance/event.factor,12.,arena.Terrain.SIZE*.75)
 		return
 	if event is InputEventMouseMotion and not overhead:
 		yaw-=event.relative.x*.0026
@@ -180,7 +182,9 @@ func handle(event):
 		if overhead and event.physical_keycode in [KEY_B,KEY_R,KEY_X,KEY_F]: _aim(pointer)
 		match event.physical_keycode:
 			KEY_V,KEY_TAB: toggle()
-			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9: select(event.physical_keycode-KEY_1)
+			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9:
+				var index=event.physical_keycode-KEY_1
+				select(10+index if event.shift_pressed and index<6 else index)
 			KEY_0: select(9)
 			KEY_E: command.emit(9,player.at)
 			KEY_R: _use(10)
@@ -196,12 +200,12 @@ func handle(event):
 				swipe=0.
 				_scroll(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
 			MOUSE_BUTTON_LEFT:
-				if slot>=8:
+				if slot in [8,9]:
 					_press(false)
 					return
 				if overhead: _aim(pointer)
 				active_stroke=true
-				_use(slot)
+				_use(_action())
 				held=.28
 			MOUSE_BUTTON_MIDDLE:
 				if overhead: _aim(pointer)
@@ -217,10 +221,13 @@ func _press(fill):
 	active_stroke=true
 	tap=true
 
+func _action():
+	return arena.TOWER_ACTIONS[tower] if tower>=0 else slot
+
 func _use(index):
 	if overhead and get_viewport().gui_get_hovered_control()!=null: return
 	if aim!=null:
-		if index==slot and error: hint.emit(error)
+		if index==_action() and error: hint.emit(error)
 		else: command.emit(index,ray_at)
 
 func update(dt):
@@ -231,8 +238,9 @@ func update(dt):
 	if overhead:
 		yaw+=dt*1.65*(float(Input.is_physical_key_pressed(KEY_Q))-float(Input.is_physical_key_pressed(KEY_C)))
 		focus+=move.rotated(Vector3.UP,yaw)*distance*.8*dt
-		focus.x=clampf(focus.x,-55,55)
-		focus.z=clampf(focus.z,-55,55)
+		var edge=arena.Terrain.HALF_SIZE-4
+		focus.x=clampf(focus.x,-edge,edge)
+		focus.z=clampf(focus.z,-edge,edge)
 		focus.y=lerpf(focus.y,arena.terrain.height_at(focus.x,focus.z),minf(dt*3,1))
 		transform=Transform3D(Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-1.26),focus)
 		position+=transform.basis.z*distance
@@ -251,14 +259,16 @@ func update(dt):
 		environment=deep if wet else null
 		bubbles.visible=wet
 		bubbles.emitting=wet
-	if wet: bubbles.position=position-transform.basis.z-Vector3.UP*1.35
+	if wet:
+		deep.ambient_light_energy=lerpf(.42,.27,arena.weather.night)
+		bubbles.position=position-transform.basis.z-Vector3.UP*1.35
 	_aim(pointer if overhead else get_viewport().get_visible_rect().size*.5)
 	held-=dt
 	var button=MOUSE_BUTTON_RIGHT if slot==8 and player.fill else MOUSE_BUTTON_LEFT
 	if not tap and not Input.is_mouse_button_pressed(button): active_stroke=false
 	tap=false
 	player.trigger=Vector3.ZERO
-	if slot>=8 and active_stroke and player.down<=0:
+	if slot in [8,9] and active_stroke and player.down<=0:
 		if overhead:
 			if aim!=null:
 				player.trigger=(player.at+arena.fruit.EYE).direction_to(ray_at)
@@ -298,11 +308,12 @@ func _aim(pixel):
 	_clear_aim()
 	var ray=project_ray_normal(pixel)
 	var start=project_ray_origin(pixel)
-	var target=start+ray*(180 if overhead else arena.fruit.RANGE)
+	var reach=arena.Terrain.SIZE*1.6 if overhead else arena.fruit.RANGE
+	var target=start+ray*reach
 	var world=arena.get_world_3d().direct_space_state
 	var query=PhysicsRayQueryParameters3D.create(start,target,1)
 	var hit=world.intersect_ray(query)
-	if overhead and slot>=1 and slot<=6 and not Input.is_key_pressed(KEY_SHIFT):
+	if overhead and (slot in [1,2] or tower>=0) and not Input.is_key_pressed(KEY_SHIFT):
 		var skip=[]
 		while hit and hit.collider.has_meta("uid") and skip.size()<5:
 			var id=hit.collider.get_meta("uid")
@@ -314,7 +325,7 @@ func _aim(pixel):
 			skip.append(hit.collider.get_rid())
 			query.exclude=skip
 			hit=world.intersect_ray(query)
-	var length=180. if overhead else 20.
+	var length=reach if overhead else 20.
 	if hit:
 		ray_at=arena.to_local(hit.position)
 		length=minf(length,start.distance_to(hit.position))
@@ -328,13 +339,13 @@ func _aim(pixel):
 				length=d
 				ray_at=center
 				aim=e
-	if slot>=8 and overhead:
+	if slot in [8,9] and overhead:
 		var picked=arena.fruit.target(arena.to_local(start),ray,length)
 		if picked:
 			ray_at=picked.center
 			aim=picked
-	if aim!=null and slot>0 and slot<8:
-		error=arena.can_build(multiplayer.get_unique_id(),slot,ray_at)
+	if aim!=null and (slot in [1,2,7] or tower>=0):
+		error=arena.can_build(multiplayer.get_unique_id(),_action(),ray_at)
 	if slot==1 and aim!=null:
 		if arena.props.has(arena.bridge_id) and (ray_at.distance_to(Vector3(9,9,-30))<arena.DIG or ray_at.distance_to(Vector3(-9,9,-30))<arena.DIG):
 			foundation=true
@@ -343,19 +354,20 @@ func _aim(pixel):
 	if ghost:
 		ghost.visible=aim!=null and error==""
 		ghost.position=ray_at
-	cursor.visible=aim!=null and slot>0 and (slot<8 or overhead)
-	border.visible=cursor.visible and slot>=3 and slot<=6
+	cursor.visible=aim!=null and slot>0 and (slot not in [8,9] or overhead)
+	border.visible=cursor.visible and tower>=0
 	if cursor.visible:
 		cursor.position=ray_at
-		cursor.scale=Vector3.ONE*([.1,arena.DIG,arena.MOUND,1.1,1.1,1.1,1.1,.76,.35,.44][slot])
+		var radius={1:arena.DIG,2:arena.MOUND,7:.76,8:.35,9:.44}.get(slot,1.1)
+		cursor.scale=Vector3.ONE*radius
 		cursor.material_override.albedo_color=Color(arena.MINT if error=="" else arena.CHERRY,.42)
 		if border.visible:
-			var r=arena.REACH[slot-3]
+			var r=arena.REACH[tower]
 			border.position=ray_at+Vector3.UP*.15
 			border.scale=Vector3(r,4,r)
 
 func _paths():
-	var predict=aim!=null and slot>=1 and slot<=6 and error==""
+	var predict=aim!=null and (slot in [1,2] or tower>=0) and error==""
 	var key=[arena.last_rebuild,arena.wave,slot,ray_at.snapped(Vector3.ONE*.2) if predict else null]
 	if key==last_path: return
 	last_path=key
@@ -368,6 +380,7 @@ func _paths():
 			boxes.append(ray_at+Vector3.UP*1.3)
 			boxes.append(Vector3(1.,1.3,1.))
 		preview.set_bridge_sections(arena.bridge_sections)
+		preview.set_walkways(arena.raiders.walkways)
 		preview.rebuild(arena.terrain.voxels,boxes,arena.props.has(arena.bridge_id))
 		field=preview
 	path_mesh.clear_surfaces()

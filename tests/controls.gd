@@ -11,10 +11,11 @@ func check(ok,reason):
 		printerr("FAIL  ",reason)
 		failures+=1
 
-func key(code):
+func key(code,shift=false):
 	var k=InputEventKey.new()
 	k.keycode=code
 	k.physical_keycode=code
+	k.shift_pressed=shift
 	for down in [true,false]:
 		k.pressed=down
 		root.push_input(k,true)
@@ -325,10 +326,13 @@ func run():
 	check(dir.slot==9 and dir.player.slot==9,"egg on 0")
 	key(KEY_9)
 	check(dir.slot==8,"apple on 9")
+	for i in 6:
+		key(KEY_1+i,true)
+		check(dir.slot==10+i and dir._action()==13+i,"second row tower shortcut %d"%(i+1))
 	key(KEY_1)
 	check(dir.slot==0,"first tool on 1")
 	click(middle,MOUSE_BUTTON_WHEEL_UP)
-	check(dir.slot==9,"wheel wraps to last tool")
+	check(dir.slot==15,"wheel wraps to last tool")
 	click(middle,MOUSE_BUTTON_WHEEL_DOWN)
 	check(dir.slot==0,"wheel wraps to first tool")
 	pan(18.)
@@ -352,10 +356,14 @@ func run():
 	var ui=game.ui
 	var p=dir.player
 	var initial=a.dirt_revision
-	for i in [1,2,7,5,4,0,6,8,9,3]:
+	check(ui.lineup.text.contains(tr("%d Gegner")%15),"preview includes wave size")
+	for i in [1,2,7,5,4,0,6,8,9,10,11,12,13,14,15,3]:
+		check(root.get_visible_rect().encloses(ui.tools[i].get_global_rect()),"fully visible tool %d"%i)
 		click(center(ui.tools[i]))
 		await physics_frame
 		check(dir.slot==i,"tool click %d"%i)
+		if i>=10:
+			check(dir.ghost and dir.ghost.has_node("Rotor"),"preview for tower %d"%i)
 	check(p.gold==140 and a.dirt_revision==initial and a.pit_ready,"no click through toolbar")
 	check(dir.focus.z>4.0,"initial focus on player")
 	click(center(ui.life))
@@ -380,6 +388,9 @@ func run():
 	await physics_frame
 	await physics_frame
 	check(not game.building and a.dirt_revision==initial,"start button, no digging")
+	check(ui.wave_banner.visible and ui.wave_title.text==tr("Welle %d")%1,"announce first wave")
+	key(KEY_ENTER)
+	check(not p.ready,"cannot skip enemies still waiting to spawn")
 	key(KEY_1)
 	key(KEY_T)
 	check(game.auto_wave,"auto enabled in battle")
@@ -391,6 +402,7 @@ func run():
 	check(a.roster[1].ready,"auto ready in next build phase")
 	game._physics_process(1./60)
 	check(not game.building and a.wave==2,"no waiting between waves")
+	check(ui.wave_count.text==tr("%d Gegner")%30,"announce automatic wave")
 	await process_frame
 	click(center(ui.automatic))
 	check(not game.auto_wave,"auto off via HUD")
@@ -411,6 +423,8 @@ func run():
 	game._physics_process(1./60)
 	check(not game.building and a.wave==4,"Enter starts current wave")
 	await snapshot("welle-vier")
+	check(ui.wave_title.text==tr("Welle %d")%4 and ui.wave_count.text==tr("%d Gegner")%60,"wave four banner")
+	check(ui.wave_banner.mouse_filter==Control.MOUSE_FILTER_IGNORE,"banner does not capture clicks")
 	key(KEY_SPACE)
 	check(dir.focus==Vector3.ZERO and not dir.player.jump,"Space centers map without jumping")
 	a.announce(["earth",Vector3(9,-4,0),3.35,false])
@@ -430,6 +444,18 @@ func run():
 	dir.update(0.)
 	ui.update(0.)
 	check(ui.help.text.contains(tr("Dach")),"roof at mouse position after changing target")
+	await create_timer(2.6).timeout
+	check(not ui.wave_banner.visible and ui.wave_banner.modulate.a==0. and ui.phase.text.contains("4 / 9"),"only announcement fades")
+	while a.waiting>0: a._spawn()
+	await process_frame
+	await process_frame
+	check(ui.launch.visible and not ui.launch.disabled,"early wave button")
+	var gold=p.gold
+	click(center(ui.launch))
+	game._physics_process(1./60)
+	check(not game.building and a.wave==5 and a.waiting==66 and a.enemies.size()==60,"call wave five with wave four still present")
+	check(p.gold==gold+55 and not p.ready,"early start awards one build budget and consumes readiness")
+	check(ui.wave_count.text==tr("%d Gegner")%66,"announce only the new enemies")
 	key(KEY_6)
 	click(center(ui.mode))
 	check(not dir.overhead and dir.slot==5,"return click preserves selected tool")

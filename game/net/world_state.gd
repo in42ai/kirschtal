@@ -2,11 +2,12 @@ extends RefCounted
 ## A join snapshot contains only the guest's arena. Rebuild from the same
 ## seeded map, then continue with the normal ordered events and live samples.
 
-const ARENA := ["age", "wave", "lane", "waiting", "sent", "time_to_spawn", "defeats",
-	"hp", "next_thief", "next_uid", "bridge_sections", "dirt_revision", "pit_ready"]
-const PLAYER := ["at", "home", "yaw", "hp", "gold", "earth", "down", "ready", "slot",
+const ARENA := ["age", "endless", "wave", "lane", "waiting", "sent", "time_to_spawn", "defeats",
+	"hp", "bowl_limit", "next_thief", "next_uid", "bridge_sections", "dirt_revision", "pit_ready"]
+const PLAYER := ["at", "worn", "owned", "perks", "next_bonus", "home", "yaw", "hp", "gold", "earth", "down", "ready", "slot",
 	"shooting", "fill", "impact", "pulse", "trace"]
-const THIEF := ["kind", "at", "yaw", "hp", "full", "slow", "anger", "rush"]
+const THIEF := ["kind", "at", "yaw", "hp", "full", "slow", "anger", "rush", "cool", "skill",
+	"flight", "landing", "stage", "timber", "lost", "coating"]
 
 
 static func _copy(source, fields: Array) -> Dictionary:
@@ -33,11 +34,15 @@ static func capture(a) -> Dictionary:
 	var state := {
 		"seed":a.seed_value, "team":a.team, "arena":_copy(a, ARENA),
 		"hashes":hashes, "sections":a.terrain.changed_sections(hashes),
-		"players":{}, "props":{}, "pieces":{}, "thieves":{}, "eggs":{},
-		"birds":a.birds.away.duplicate(), "warnings":a.caves.pending.duplicate(),
+		"players":{}, "props":{}, "pieces":{}, "thieves":{}, "eggs":{}, "projectiles":[],
+		"wildlife":a.wildlife.paths.duplicate(true),
+		"buried":a.fair.buried.duplicate(), "log_bridges":a.log_bridges.duplicate(true),
+		"bombs":a.raiders.bombs.duplicate(true),
+		"guard":_copy(a.guard, ["phase", "rage", "at", "yaw", "ends"]),
+		"alert":a.birds.alert.duplicate(), "birds":a.birds.away.duplicate(), "warnings":a.caves.pending.duplicate(),
 	}
 	for id in a.roster:
-		state.players[id] = _copy(a.roster[id], PLAYER)
+		state.players[id] = _copy(a.roster[id], PLAYER).duplicate(true)
 		state.players[id].velocity = a.roster[id].body.velocity
 	for id in a.props:
 		var p = a.props[id]
@@ -57,7 +62,11 @@ static func capture(a) -> Dictionary:
 	for id in a.debris.moving:
 		state.pieces[id] = _piece(a.debris.moving[id])
 	for id in a.enemies:
-		state.thieves[id] = _copy(a.enemies[id], THIEF)
+		state.thieves[id] = _copy(a.enemies[id], THIEF).duplicate(true)
+	for shot in a.projectiles:
+		var flight = shot.duplicate()
+		flight.erase("art")
+		state.projectiles.append(flight)
 	for id in a.fruit.eggs:
 		var egg = a.fruit.eggs[id]
 		state.eggs[id] = [egg.body.position, egg.body.velocity, egg.fuse]
@@ -125,6 +134,7 @@ static func _restore_props(a, props: Dictionary) -> bool:
 			return false
 		var p = a.props[id]
 		p.hp = data.hp
+		if p.kind == "pulverfass" and p.hp == 0: a.powder.spark(p)
 		if p.tower >= 0:
 			p.cool = data.cool
 		if not p.has("parts"):
@@ -149,10 +159,18 @@ static func _restore_props(a, props: Dictionary) -> bool:
 
 
 static func _restore_actors(a, state: Dictionary) -> void:
+	for name in state.guard: a.guard[name] = state.guard[name]
+	for id in a.fair.markers.keys():
+		if not state.buried.has(id):
+			a.fair.markers[id].queue_free()
+			a.fair.markers.erase(id)
+	a.fair.buried = state.buried.duplicate()
+	for span in state.log_bridges: a.place_logs(span[0], span[1])
 	for id in state.players:
 		var p = a.roster[id]
 		for key in PLAYER:
 			p[key] = state.players[id][key]
+		if p.art: a.Avatar.dress(p.art, p.worn, p.index)
 		p.server_at = p.at
 		p.body.position = p.at
 		p.body.velocity = state.players[id].velocity
@@ -161,6 +179,9 @@ static func _restore_actors(a, state: Dictionary) -> void:
 		a.apply_event(["arrive", id, data.kind, data.at, data.full])
 		for key in THIEF:
 			a.enemies[id][key] = data[key]
+		if a.show_visuals: a.enemies[id].node.animate(a.enemies[id], 0.0, false)
+	for bomb in state.bombs: a.raiders.drop(bomb)
+	a.projectiles = state.projectiles.duplicate(true)
 	for id in state.eggs:
 		var egg = state.eggs[id]
 		a.fruit.spawn(id, egg[0], Vector3.ZERO)
@@ -176,11 +197,14 @@ static func _restore_actors(a, state: Dictionary) -> void:
 		a.apply_event(["ping", state.ping[0]])
 		a.ping_until = state.ping[1]
 	a.birds.away = state.birds.duplicate()
+	a.birds.alert = state.alert.duplicate()
 	for index in a.birds.away:
 		a.birds.positions.erase(index)
 		if a.show_visuals:
 			a.birds.flock[index].hide()
 	a.birds.tick(0.0)
+	a.wildlife.paths = state.wildlife.duplicate(true)
+	a.wildlife.tick()
 	a.caves.pending = state.warnings.duplicate()
 	if a.show_visuals:
 		for at in a.caves.pending:

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+ <g stroke="#142d38" stroke-linejoin="round" stroke-width="3">
+  <path d="M11 59 22 40H42L53 59Z" fill="#39ccb7"/>
+  <circle cx="32" cy="28" r="25" fill="#269783"/>
+  <g fill="#e9fff0" stroke-width="2.3">
+   <path id="blade" d="M32 29Q29 19 21 15Q17 9 27 8Q46 6 35 28Z"/>
+   <path d="M32 29Q29 19 21 15Q17 9 27 8Q46 6 35 28Z" transform="rotate(90 32 28)"/>
+   <path d="M32 29Q29 19 21 15Q17 9 27 8Q46 6 35 28Z" transform="rotate(180 32 28)"/>
+   <path d="M32 29Q29 19 21 15Q17 9 27 8Q46 6 35 28Z" transform="rotate(270 32 28)"/>
+  </g>
+  <circle cx="32" cy="28" r="7" fill="#ffc34e"/>
+  <circle cx="32" cy="28" r="3" fill="#ec3548" stroke="none"/>
+ </g>
+</svg>

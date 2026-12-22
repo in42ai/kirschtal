@@ -23,6 +23,8 @@ var games := []
 var online=false
 var building=false
 var auto_wave=false
+var endless=false
+var shopping=false
 var remaining=0.
 var paused=false
 var opponent=600
@@ -77,6 +79,7 @@ func _ready():
 		for name in ["wiese","welle","finale","erde","bau","plopp","krach","loeffel","kauen","pfiff","glocke"]:
 			clips[name]=load("res://audio/%s.mp3"%name)
 		clips.kern=_pip_sound()
+		clips.bellen=preload("res://guard.gd").bark()
 		_show_valley()
 	ui.home()
 
@@ -122,6 +125,7 @@ func daylight():
 	world.environment=env
 	add_child(world)
 	var sun=DirectionalLight3D.new()
+	sun.name="Sonne"
 	sun.rotation_degrees=Vector3(-43,-45,0)
 	sun.light_energy=1.22
 	sun.light_color=Color("ffe6c0")
@@ -227,7 +231,8 @@ func mute():
 	AudioServer.set_bus_mute(0,not AudioServer.is_bus_mute(0))
 	ui.update_mute()
 
-func solo():
+func solo(survival=false):
+	endless=survival
 	online=false
 	duel=false
 	bots=0
@@ -235,6 +240,7 @@ func solo():
 	launch()
 
 func local_party():
+	endless=false
 	online=false
 	_show_lobby({1:{"side":0,"ready":true}},false,1)
 
@@ -282,6 +288,7 @@ func _failed(text):
 	ui.note(text)
 
 func _opened():
+	endless=false
 	online=true
 	humans={1:{"side":0,"ready":true}}
 	lobby_update()
@@ -365,19 +372,21 @@ func _join_live(versus,prep,seconds,number,pit_available,sample):
 	duel=versus
 	building=prep
 	remaining=seconds
+	endless=mine.endless
 	mine.wave=number
 	mine.lane=(number-1)%3
 	mine.pit_ready=pit_available
 	_play()
 	sync._snapshot(mine.seed_value,sample)
-	_track("wiese" if prep else ("finale" if number==9 else "welle"))
+	_track("wiese" if prep else ("finale" if number%5==0 or (number==9 and not endless) else "welle"))
 
 func lobby_update():
-	if online: _show_lobby.rpc(humans,duel,bots)
-	else: _show_lobby(humans,duel,bots)
+	if online: _show_lobby.rpc(humans,duel,bots,endless)
+	else: _show_lobby(humans,duel,bots,endless)
 
 @rpc("authority","call_local","reliable")
-func _show_lobby(people,versus,npcs):
+func _show_lobby(people,versus,npcs,survival=false):
+	endless=survival
 	_clear_game()
 	humans=people
 	duel=versus
@@ -386,6 +395,12 @@ func _show_lobby(people,versus,npcs):
 	if humans.has(multiplayer.get_unique_id()):
 		room.joined_lobby()
 		ui.lobby()
+
+func toggle_endless():
+	if not multiplayer.is_server() or state!="room": return
+	endless=not endless
+	for id in humans: humans[id].ready=id==1
+	lobby_update()
 
 func set_mode(versus):
 	if not multiplayer.is_server(): return
@@ -458,6 +473,7 @@ func _start(sides,world_seed):
 		var a=Arena.new()
 		add_child(a)
 		a.position.x=i*340
+		a.endless=endless
 		a.setup(world_seed,i,sides[i],me,multiplayer.is_server(),order)
 		arenas.append(a)
 		if sides[i].has(me): mine=a
@@ -506,36 +522,47 @@ func _phase(number,prep):
 	building=prep
 	remaining=55. if number==1 else 28.
 	for a in arenas:
-		if prep: a.prepare(number)
-		elif multiplayer.is_server(): a.begin()
+		# Calling the next wave during combat skips its build phase.
+		if number!=a.wave: a.prepare(number)
+		if not prep: a.begin()
 	if prep:
 		_track("wiese")
-		var tips=["V für die Bauansicht · Mit 4 eine Kernmühle platzieren","Siebträger von hinten erwischen","Gräben und Wälle verlängern den Weg","Deckelsegler! Baue einen Schneebesen","Die Sahneschläger heilen ihre Freunde","Eine Rinne lenkt Knödels Riesenkern","Angriff von drei Seiten","Zeit für die letzten Aufwertungen","Tante Einmach · Achte auf das Pfeifen"]
+		var tips=["V für die Bauansicht · Mit 4 eine Kernmühle platzieren","Siebträger von hinten erwischen","Gräben und Wälle verlängern den Weg","Deckelsegler! Baue einen Schneebesen","Die Sahneschläger heilen ihre Freunde","Goldenes X? Grabe dort mit der Schaufel nach Marken.","Angriff von drei Seiten","Zeit für die letzten Aufwertungen","Tante Einmach · Achte auf das Pfeifen"]
 		if auto_wave: ready_for_wave()
-		ui.note(tips[number-1])
+		if number%5==0: ui.note("Kirschriese! Halte Abstand bei jedem Phasenwechsel.")
+		elif endless and number>=9: ui.note("Die Diebe werden mit jeder Welle stärker.")
+		else: ui.note(tips[number-1])
 	else:
-		_track("finale" if number==9 else "welle")
+		_track("finale" if number%5==0 or (number==9 and not endless) else "welle")
 		_effect("glocke")
+		if has_display and not paused: ui.announce_wave(number,mine.waiting)
 
 func toggle_auto_wave():
-	if mine.wave==9 and not building: return
+	if not endless and mine.wave==9 and not building: return
 	auto_wave=not auto_wave
 	if building: ready_for_wave(auto_wave)
 	if auto_wave:
 		ui.note("Automatisch bereit bei jeder Welle" if online else "Neue Wellen starten sofort")
 	else: ui.note("Baupausen wieder aktiv")
 
+func available_wave(a):
+	if building: return a.wave
+	if (a.endless or a.wave<9) and a.waiting==0 and a.sent>0: return a.wave+1
+	return 0
+
 func ready_for_wave(ready=true):
-	if state!="play" or not building: return
+	if state!="play": return
+	var number=available_wave(mine)
+	if not number: return
 	mine.roster[multiplayer.get_unique_id()].ready=ready
-	if not multiplayer.is_server(): _ready_up.rpc_id(1,mine.wave,ready)
+	if not multiplayer.is_server(): _ready_up.rpc_id(1,number,ready)
 
 @rpc("any_peer","reliable")
 func _ready_up(wave:int,ready:bool):
-	if not multiplayer.is_server() or state!="play" or not building or wave!=mine.wave: return
+	if not multiplayer.is_server() or state!="play" or wave<=0: return
 	var id=multiplayer.get_remote_sender_id()
 	for a in arenas:
-		if a.roster.has(id) and not a.roster[id].bot:
+		if wave==available_wave(a) and a.roster.has(id) and not a.roster[id].bot:
 			a.roster[id].ready=ready
 
 @rpc("authority","unreliable_ordered")
@@ -545,11 +572,13 @@ func _score(other):
 func _progress(dt):
 	var lost=false
 	var ready=true
+	var waiting=false
 	var clear=true
 	score_time-=dt
 	for a in arenas:
 		if a.hp<=0: lost=true
-		if a.waiting>0 or not a.enemies.is_empty(): clear=false
+		if a.waiting>0: waiting=true
+		if not a.enemies.is_empty(): clear=false
 		for id in a.roster:
 			var p=a.roster[id]
 			if not p.bot and not p.ready: ready=false
@@ -558,14 +587,16 @@ func _progress(dt):
 				if id==1: opponent=other
 				elif sync._can_send(id): _score.rpc_id(id,other)
 	if score_time<0: score_time=.5
-	if lost or (not building and clear and mine.wave==9):
-		var scores=arenas.map(func(a): return [a.hp,a.defeats])
+	if lost or (not building and not waiting and clear and not endless and mine.wave==9):
+		var scores=arenas.map(func(a): return a.report())
 		if online: _finish.rpc(scores)
 		else: _finish(scores)
 	elif building:
 		if remaining<=0 or ready:
 			_change_phase(mine.wave,false)
-	elif clear:
+	elif not waiting and ready and (endless or mine.wave<9):
+		_change_phase(mine.wave+1,false)
+	elif not waiting and clear:
 		start_wave(mine.wave+1)
 
 @rpc("authority","call_local","reliable")
@@ -577,6 +608,8 @@ func _finish(scores):
 	catchup.clear()
 	sync.clear()
 	state="end"
+	shopping=false
+	paused=false
 	var own=scores[mine.team]
 	var title="Goldener Löffel!" if own[0]>0 else "Schüssel kaputt"
 	if duel:
@@ -592,10 +625,11 @@ func _finish(scores):
 		AudioServer.set_bus_effect_enabled(0,filter_id,false)
 		camera.hide_preview()
 		camera.hands.hide()
+		for p in mine.roster.values(): p.art.hide()
 		mine.finale(own[0]>0)
 	_track("wiese")
 	_effect("glocke" if own[0]>0 else "krach")
-	ui.result(title,tr("Welle %d   ·   Diebe erwischt %d\nSchüssel noch bei %d von 600")%[mine.wave,own[1],own[0]])
+	ui.result(title,tr("Welle %d   ·   Diebe erwischt %d\nSchüssel noch bei %d von %d")%[mine.wave,own[1],own[0],mine.bowl_limit],own if own.size()>2 else mine.report())
 	print("KIRSCHTAL_END ",scores)
 
 func replay():
@@ -604,9 +638,10 @@ func replay():
 		room.unlock()
 		lobby_update()
 	elif bots>0: lobby_update()
-	else: solo()
+	else: solo(endless)
 
 func _clear_game():
+	shopping=false
 	catchup.clear()
 	auto_wave=false
 	if filter_id>=0: AudioServer.set_bus_effect_enabled(0,filter_id,false)
@@ -631,7 +666,21 @@ func leave():
 	if has_display and not is_instance_valid(menu_world): _show_valley()
 	ui.home()
 
+func shop():
+	if state!="play": return
+	if shopping:
+		resume()
+		return
+	shopping=true
+	paused=true
+	camera.cancel_stroke()
+	camera.player.move=Vector3.ZERO
+	if not online:
+		for a in arenas: a.process_mode=Node.PROCESS_MODE_DISABLED
+	ui.market()
+
 func resume():
+	shopping=false
 	if not online:
 		for a in arenas: a.process_mode=Node.PROCESS_MODE_INHERIT
 	paused=false
@@ -641,6 +690,12 @@ func resume():
 func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_M: mute()
+		if state=="play" and event.physical_keycode==KEY_G and (not paused or shopping):
+			shop()
+			return
+		if state=="play" and not paused and event.keycode in [KEY_F1,KEY_F2,KEY_F3]:
+			ui.select_gift(event.keycode-KEY_F1)
+			return
 		if event.keycode==KEY_ESCAPE:
 			if state=="play":
 				if paused: resume()
@@ -680,4 +735,5 @@ func _process(dt):
 	if is_instance_valid(menu_world):
 		menu_world.render(dt,1)
 		menu_world.age+=dt
-	if not paused: ui.update(dt)
+	if shopping: ui.market_view.refresh(dt)
+	elif not paused: ui.update(dt)

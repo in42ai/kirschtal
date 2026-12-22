@@ -4,7 +4,8 @@ extends Node
 const WorldState = preload("res://net/world_state.gd")
 const SEGMENT := 8192
 const WINDOW := 8 * SEGMENT
-const LIMIT := 32 * 1024 * 1024
+# The complete 14 by 14 sector grid alone takes just over 37 MiB.
+const LIMIT := 48 * 1024 * 1024
 const TIMEOUT := 45000
 const FAILURE := "Spielstand konnte nicht geladen werden. Bitte erneut beitreten."
 

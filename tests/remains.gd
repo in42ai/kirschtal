@@ -45,7 +45,12 @@ func run():
 	var remains=burst.remains
 	var bodies=remains.bodies
 	check(bodies.get_child_count()==5,"two wings and three model pieces")
-	var mesh=burst.pieces[0][0]
+	var wing=a.birds.flock[0].get_child(0).mesh
+	var leg=burst.pieces[0][0]
+	var mesh=bodies.get_child(2).art.mesh
+	check(bodies.get_child(0).art.mesh.get_aabb().end.x>wing.get_aabb().end.x+.15,"left wing joint points inward")
+	check(mesh.get_aabb().end.y>leg.get_aabb().end.y+.15,"leg joint points up")
+	check(bodies.get_child(4).art.mesh==burst.pieces[0][2],"no bone in the tool")
 	var base=a.ground(8,0)
 	for height in [.5,1.3]:
 		remains.toss(mesh,base+Vector3.UP*height,Vector3.ZERO)
@@ -73,14 +78,25 @@ func run():
 	check(kick.linear_velocity.y<1.,"blast stays local")
 	var rng=RandomNumberGenerator.new()
 	rng.seed=1234
-	var models=[]
-	for kind in a.THIEVES:
+	# Exercise the exact meshes used by each burst, including articulated paws.
+	var first_fragment=bodies.get_child_count()
+	for kind in a.THIEVES.size(): burst.defeat(a,base,kind,true)
+	for i in [1,2,4]: a.birds.pop(i,a.birds.positions[i],true)
+	for kind in burst.ANIMAL_PARTS:
 		var actor=a.model(kind)
-		for part in actor.get_children():
-			if part.name!="Koerper": models.append(part.mesh)
+		var before=bodies.get_child_count()
+		burst.animal(a,base+Vector3.UP,kind,actor,true)
+		check(bodies.get_child_count()-before in [3,4],kind+" fragment budget")
+		if kind=="hase":
+			var thigh=actor.get_node("HinterbeinL")
+			check(burst.pieces[kind][0].get_aabb().position.y<thigh.get_aabb().position.y-.05,"paw stays attached")
 		actor.free()
-	for i in [0,2,4]:
-		for wing in a.birds.flock[i].get_children(): models.append(wing.mesh)
+	var models=[]
+	for i in range(first_fragment,bodies.get_child_count()):
+		var part=bodies.get_child(i).art.mesh
+		check(part.get_surface_count()==1,"one surface per fragment")
+		models.append(part)
+	check(models[0]==mesh,"decorated meshes are reused")
 	var space=a.get_world_3d().direct_space_state
 	for i in remains.LIMIT:
 		var at=a.ground(rng.randf_range(-20,20),rng.randf_range(-23,9))
@@ -129,7 +145,12 @@ func run():
 	a.blood=false
 	await ticks(3)
 	check(not is_instance_valid(remains) and not burst.remains,"toggle releases model parts")
-	a.birds.pop(1,a.birds.positions[1],false)
+	a.birds.pop(3,a.birds.positions[3],false)
+	var rabbit=a.model("hase")
+	burst.animal(a,base,"hase",rabbit,false)
+	rabbit.free()
+	var plain=burst.effects.get_child(-1).get_child(0).get_child(0).mesh
+	check(plain==burst.pieces["hase"][0],"disabled blood uses unmodified limbs")
 	check(not burst.remains,"no persistent remains when disabled")
 	print("REMAINS failures ",failures)
 	if failures: quit(1)

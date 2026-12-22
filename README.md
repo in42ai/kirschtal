@@ -8,6 +8,10 @@ in42 GmbH · [Impressum / Legal notice](https://in42ai.github.io/kirschtal/impre
 
 Dig trenches, build towers and keep nine waves of jam thieves away from a bulldog’s picnic. Play solo, with AI, in co-op or in two teams of up to eight. Switch between first person and the overhead building view with **V**.
 
+Pick **Endless** to keep defending for as long as your bowl holds. Every fifth wave brings a Cherry Giant. Use **Shift + 1–6** for the six extra towers, **G** for the fair shop and **F1–F3** to claim a milestone reward. Dig at a sparkling gold X for 45 tokens.
+
+Press **Enter** to start a wave. Once the last thief has entered the valley, press **Enter** again to call the next wave early. Any surviving thieves keep attacking. In multiplayer, everyone must agree to an early start.
+
 Open **Multiplayer** to find LAN and online games, including games already in progress. Search by name, filter by network or hide full games. Hosts can set a password.
 
 Download the ZIP for your platform and extract the entire folder before launching. The game supports English and German. Blood effects are enabled by default and can be turned off in **Settings**. If you fall through the map, you return beside Knödel with your health, soil and coins intact.
@@ -38,8 +42,45 @@ Die ZIP-Dateien enthalten auch die Lizenztexte der Engine und der Erweiterungen.
 
 1. **V** öffnet die Bauansicht. Die roten Pfeile zeigen, wo die Diebe langlaufen. Klicke unten auf die Kernmühle oder drücke **4**. Platziere mit Linksklick je eine Mühle auf beiden Seiten des Hohlwegs. Die erste Welle kommt unter der Brücke durch. Der Kreis zeigt die Reichweite.
 2. **2** wählen und die linke Taste zum Graben halten. Rechtsklick dreht die Schaufel um. Die Erde reicht für einen Wall neben dem Graben. Lasse am Ende eine Kurve offen. Ein roter Punkt zeigt, wo eingeschlossene Gegner nach dem Löffelklappern eine Bresche schlagen.
-3. Klicke in der Draufsicht auf **Starten** oder drücke **Enter**, um die Baupause zu beenden. Mit **Auto** oder **T** überspringst du die aktuelle und alle folgenden Baupausen. Ein zweiter Druck schaltet die Automatik wieder ab. In einer neuen Partie ist sie zunächst ausgeschaltet. Online meldest du damit nur dich bereit. Die Welle beginnt, wenn alle Menschen bereit sind oder der Countdown endet. Du kannst während einer Welle weiterbauen. Ab der vierten Welle schützt der Schneebesen vor fliegenden Deckelseglern. Der Brausekessel kann eigene Fundamente zerstören.
+3. Klicke in der Draufsicht auf **Starten** oder drücke **Enter**, um die Baupause zu beenden. Du kannst während einer Welle weiterbauen. Die Türme drehen sich zum Schuss oder holen aus. Ihre Geschosse wirken beim Einschlag. Ab der vierten Welle schützt der Schneebesen vor fliegenden Deckelseglern. Der Brausekessel kann eigene Fundamente zerstören.
 4. Zum See gehst du vom Startplatz mit dem Rücken zu Knödel in Richtung Kirschbäume. Die Wassermühle steht am Zufluss. Ein bis zum Wasserspiegel gegrabener Kanal kann den See mit einer Grube verbinden. Ein durchgehender Damm legt den Teil ohne Verbindung zur Quelle sofort trocken.
+
+### Wellen vorziehen
+
+Solo kommen zuerst **15, 30, 45 und 60 Gegner**, danach pro Welle sechs mehr bis zum Finale mit 90. Größere Teams bekommen mehr Gegner. Beim Start siehst du kurz die Nummer und Größe der neuen Welle. Oben bleibt die Gesamtzahl der noch abzuwehrenden Diebe sichtbar.
+
+Sobald der letzte Dieb einer Welle erschienen ist, kannst du mit **Vorziehen** oder **Enter** die nächste rufen. Die übrigen Diebe greifen weiter an. **Auto** oder **T** überspringt nur die Baupausen, wenn alle Diebe besiegt sind. Ein zweiter Druck schaltet die Automatik wieder ab.
+
+Online meldest du dich mit **Enter** oder **Bereit** für den Start. Eine Welle vorziehen können nur alle Menschen gemeinsam. In der Baupause startet die Welle auch, wenn der Countdown endet.
+
+### Endlos spielen und Boni wählen
+
+**Solo spielen** startet die neun Wellen mit Tante Einmach im Finale. **Endlos** lässt die Wellen weiter anwachsen, bis die Schüssel zerbricht. In der KI- und Mehrspieler-Lobby kann der Gastgeber Endlos für Koop oder Duell zuschalten. Für gemeinsame Partien brauchen alle dieselbe Spielversion.
+
+In jeder fünften Welle kommt der **Kirschriese**. Er wirft Kirschbomben auf Türme. Sobald er zwei Drittel und dann ein Drittel seiner Kraft erreicht, setzt er eine Druckwelle frei und kann einen weiteren Turm gleichzeitig treffen. Geh auf Abstand und achte auf die gelben Zielringe.
+
+Ab Welle 6, 11, 16 und so weiter hat jeder Spieler die Wahl zwischen drei zufällig gezogenen Boni. Klicke in der Bauansicht auf einen davon oder drücke **F1**, **F2** oder **F3**. Die Auswahl bleibt auch bei vorgezogenen Wellen erhalten. Schüsselverstärkungen helfen dem ganzen Team. Die Auswertung zeigt die erwischten Diebe, den tatsächlich angerichteten Schaden und die drei stärksten Türme des Teams.
+
+**Knödel** beobachtet die Diebe und bellt, wenn sie sich der Schüssel nähern. Besiegte Diebe füllen die Wutleiste. Bleiben Angreifer in der Nähe, steigt sie besonders schnell. Bei voller Leiste jagt Knödel zehn Sekunden lang Bodengegner, schleudert sie durch die Luft und verschnauft anschließend fünf Sekunden im Liegestuhl.
+
+### Schätze und Festladen
+
+Grabe mit **2** am glitzernden goldenen X. Jede Kiste bringt dem Finder einmalig **45 Festmarken**. Mit **G** öffnest du den Laden. Fahre für die Anprobe über einen Eintrag. Der Riesenlolli bremst Diebe, die Doppelaxt schleudert sie zurück. Beide ersetzen bei angelegter Waffe auf **1** den Pflücker. Gekaufte Dinge kannst du kostenlos ablegen und wieder anlegen. Ausrüstung und Boni gelten für die laufende Partie. Online läuft das Spiel beim Einkauf weiter.
+
+### Türme und Gegner
+
+| Taste mit Umschalt | Turm | Einsatz |
+|---|---|---|
+| 1 | Bienenstock | Ein Schwarm verfolgt am Boden und in der Luft auch die Bombenballons aus Welle 4. |
+| 2 | Eiskanone | Friert einen einzelnen Dieb in einem Eisblock ein. |
+| 3 | Chilikanone | Setzt eng stehende Gruppen drei Sekunden lang in Brand. |
+| 4 | Boxhandschuh | Schleudert einen Gegner zurück. Am Graben besonders wirksam. |
+| 5 | Ventilator | Bläst mehrere Diebe in Schussrichtung von der Schüssel weg. |
+| 6 | Bananenwerfer | Bringt Gruppen auf Schalen zum Ausrutschen. |
+
+Ab Welle 2 teilen sich Schleime beim Platzen. In der Wellenzahl zählt eine Schleimfamilie einmal. Ab Welle 3 graben Maulwürfe Tunnel und Holzfäller bauen aus gefällten Bäumen Übergänge über Gräben. Grabe unter einem Auflager, um den Übergang zu entfernen.
+
+### Steuerung
 
 | Eingabe | Wirkung |
 |---|---|
@@ -51,6 +92,9 @@ Die ZIP-Dateien enthalten auch die Lizenztexte der Engine und der Erweiterungen.
 | Leertaste, Umschalt in der Egoansicht | Springen oder auftauchen, im Wasser abtauchen |
 | 1, 2, 3 | Pflücker gegen Diebe und Hindernisse, graben, aufschütten |
 | 4, 5, 6, 7 | Kernmühle, Geleekocher, Schneebesen, Brausekessel |
+| Umschalt + 1 bis 6 | Bienenstock, Eiskanone, Chilikanone, Boxhandschuh, Ventilator, Bananenwerfer |
+| G | Festladen öffnen oder schließen |
+| F1 bis F3 | Einen angebotenen Bonus wählen |
 | 8 | Einmal je Welle den Riesenkern auf eine Bahn schicken |
 | 9 | Apfelwirbel. Links halten für Dauerfeuer und kleine Löcher. Rechts halten zum Auffüllen mit gesammelter Erde |
 | 0 | Bowling-Ei. Linksklick rollt ein Ei, Halten rollt alle 0,65 Sekunden das nächste |
@@ -59,24 +103,36 @@ Die ZIP-Dateien enthalten auch die Lizenztexte der Engine und der Erweiterungen.
 | R, X | Eigenen anvisierten Turm aufwerten oder verkaufen |
 | E | Gestürzten aufhelfen oder am Ziel 80 Punkte für 20 Marken reparieren |
 | F oder mittlere Maustaste | Team und KI einen Punkt zeigen |
-| Enter, T | Welle starten bzw. online Bereitschaft melden, Automatik umschalten |
+| Enter, T | Welle starten oder vorziehen, online Bereitschaft melden. T schaltet die Automatik um |
 | M, Esc | Ton umschalten, Menü öffnen. Online läuft die Partie weiter |
 
 ## Mitten im Getümmel
 
-Du startest mit dem **Apfelwirbel**. Er wirft 15 Kerne pro Sekunde, ein gelbes Kreuz meldet Treffer. Ein Kern trifft den ersten Dieb oder das erste Hindernis in seiner Bahn. Sechs Vögel ziehen über das Tal. Ein Treffer löst ein Feuerwerk aus, die Federn fallen zu Boden. Nach zwölf Sekunden kehrt der Vogel zurück.
+Du startest mit dem **Apfelwirbel**. Er wirft 15 Kerne pro Sekunde, ein gelbes Kreuz meldet Treffer. Die Kerne treffen auch Tiere. Mauern und Bäume bieten Deckung. Sechs Vögel ziehen über das Tal. Ein Treffer löst ein Feuerwerk aus, die Federn fallen zu Boden. Nach zwölf Sekunden kehrt der Vogel zurück.
 
-Das **Bowling-Ei** rollt in Blickrichtung über den Boden und prallt von Wänden ab. Es platzt beim ersten Feindkontakt oder nach kurzer Zeit, trifft auch benachbarte Diebe und hinterlässt außerhalb der Schutzzonen eine Delle. Beide Werkzeuge haben unbegrenzt Munition. In der Draufsicht bestimmt der Mauszeiger die Richtung. Der Ausgangspunkt bleibt deine Figur.
+Am Bach bauen zwei Biber Dämme, die den Wasserlauf verändern. Mit der Schaufel kannst du sie wieder öffnen. Pilze, Kürbisse, Zäune und Vogelhäuser lassen sich zerstören. Pulverfässer zünden nach einem Treffer mit kurzer Verzögerung und können benachbarte Fässer sprengen.
+
+Mit den Wellen wird es Abend, Laternen und Türme leuchten und Glühwürmchen erscheinen. Im Endlosmodus geht die Sonne wieder auf. Regen, Nebel, Gewitter und Regenbögen wechseln auch während einer Welle.
+
+Auf den **224 × 224 Metern** des Tals tummeln sich zwölf Hasen, zehn Rehe, neun Waschbären und sieben Bären. Im See schwimmen zwölf Fische. Nahe Schüsse und Einschläge scheuchen die Tiere auf. Du kannst sie mit dem Apfelwirbel oder dem Bowling-Ei treffen. Nach 20 Sekunden tauchen sie wieder auf, sofern es noch einen passenden Platz gibt. Die Türme nehmen keine Tiere ins Visier. Tierfänge zählen für keine Welle.
+
+Achte auf den **Goldhasen** mit Krone und Glitzersternen. Er zeigt sich erstmals nach 30 bis 55 Sekunden für höchstens 22 Sekunden auf einer Wiese in der Nähe des Festplatzes. Wer ihn trifft, bekommt **25 Marken**. Nach einem Treffer oder einer verpassten Chance dauert es knapp zwei bis drei Minuten, bis er wieder auftaucht.
+
+Das **Bowling-Ei** rollt in Blickrichtung über den Boden und prallt von Wänden ab. Es platzt beim Kontakt mit einem Dieb oder Tier, spätestens nach 2,8 Sekunden. Die Explosion trifft auch nahe Ziele und hinterlässt außerhalb der Schutzzonen eine Delle. Beide Werkzeuge haben unbegrenzt Munition. In der Draufsicht bestimmt der Mauszeiger die Richtung. Der Ausgangspunkt bleibt deine Figur.
 
 Jeder Platz hat einen Festnamen und eine eigene Kombination aus Hut, Schürze und Haarfarbe. Schau nach unten, um deine Stiefel zu sehen. In der Draufsicht blendet die Kamera den Namen der Figur unter dem Mauszeiger ein.
 
 Der **Blutmodus** ist standardmäßig an. Unter **Einstellungen** im Haupt- oder Pausenmenü kannst du ihn für dich ausschalten. Das Spiel merkt sich deine Wahl. Abschalten oder Verlassen der Partie entfernt alle Spuren.
 
+Jeder besiegte Dieb zerplatzt in **1.024 kleine Blutbatzen**. Je nach Größe schmelzen sie innerhalb von 1,6 bis 2,7 Sekunden nach dem Aufprall. Das Blut fließt bergab, sammelt sich in Mulden und läuft durch frisch gegrabene Rinnen ab. Schritte hinterlassen Abdrücke und lösen kleine Wellen aus.
+
+Spritzer an Bäumen und Häusern tropfen zu Boden. Regen wäscht die Spuren schneller aus. Nach acht Sekunden beginnt das Blut zu versickern. Dünne Spritzer und Fußspuren verschwinden zuerst. Tiefe Lachen können etwa eine Minute sichtbar bleiben. Auch der letzte rote Film zieht in den Boden ein.
+
+Jeder Rechner zeichnet bis zu zwölf Explosionen gleichzeitig. Auch die älteren speisen weiter die Lachen. Pro 25 × 25 cm Bodenfläche gibt es eine Flüssigkeitsschicht, auch bei einer Höhle unter der Wiese. Bei vielen gleichzeitigen Quellen verlangsamt sich die Ausbreitung. Die Lachen ändern weder Laufwege noch Schwimmen.
+
+Im Blutmodus bleiben bis zu **4.096 Teile** von Dieben und Tieren liegen. Aus den abgetrennten Beinen, Flügeln und Flossen ragen helle Comic-Knochen. Die Teile und die Ausrüstung prallen aneinander und am Gelände ab. Du kannst sie wegkicken, untergraben oder mit einem Bowling-Ei wieder aufwirbeln. Beim Rollen hinterlassen sie Spuren. Sobald das Limit erreicht ist, schrumpft für jedes neue Teil das älteste über 1,3 Sekunden und verschwindet. Die Teile werden lokal simuliert. Sie können bei anderen Spielern anders liegen und blockieren keine Wege. Abschalten entfernt auch die Teile.
+
 Fällst du unter den Kartenboden, landest du automatisch auf der Wiese neben Knödel. Du behältst deine Gesundheit, Erde und Marken. Im Multiplayer löst der Host die Rückkehr aus.
-
-Blut fließt bergab, schwappt in Mulden hin und her und läuft durch frisch gegrabene Rinnen ab. Ein dünner Film bleibt zurück. Schritte verteilen ihn weiter und lösen wie Treffer kleine Wellen aus. Jeder Rechner berechnet den Effekt lokal. Pro 25 × 25 cm Bodenfläche gibt es eine Flüssigkeitsschicht, auch bei einer Höhle unter der Wiese. Bei vielen gleichzeitigen Quellen verlangsamt sich die Ausbreitung. Die Lachen ändern weder Laufwege noch Schwimmen.
-
-Im Blutmodus bleiben bis zu **4.096 Teile** von Dieben und Vögeln liegen. Beine, Flügel und Ausrüstung prallen aneinander und am Gelände ab. Du kannst sie wegkicken, untergraben oder mit einem Bowling-Ei wieder aufwirbeln. Beim Rollen hinterlassen sie Spuren. Sobald das Limit erreicht ist, schrumpft für jedes neue Teil das älteste über 1,3 Sekunden und verschwindet. Die Teile werden lokal simuliert. Sie können bei anderen Spielern anders liegen und blockieren keine Wege. Abschalten entfernt auch die Teile.
 
 ## Was passiert beim Einsturz?
 
@@ -154,7 +210,7 @@ Der Aufbau nutzt [Godot 4.8 stable](https://godotengine.org/download/archive/4.8
 
 Die native Erweiterung verwendet [libsecp256k1 0.8.0](https://github.com/bitcoin-core/secp256k1/releases/tag/v0.8.0) für BIP-340 und ECDH, [Monocypher 4.0.3](https://monocypher.org/download/) für XChaCha20-Poly1305 und [Mbed TLS 3.6.8 LTS](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8) für den Passwortabgleich per EC-JPAKE. Die Buildskripte prüfen Git-Revisionen und die Prüfsumme des Mbed-TLS-Archivs und die Exporte enthalten die Lizenzen.
 
-Die 30 Grundmodelle und 13 Bruchmodelle liegen fertig in `game/models/`. Zur Neugestaltung der Modelle dient `art/build.py` mit Blender 5.3.1. Beispiel für das Mühlenhaus mit einer lokalen Blender-Installation
+Die 59 Grundmodelle und 13 Bruchmodelle liegen fertig in `game/models/`. Zur Neugestaltung der Modelle dient `art/build.py` mit Blender 5.3.1. Beispiel für das Mühlenhaus mit einer lokalen Blender-Installation
 
 ```sh
 .tools/Blender.app/Contents/MacOS/Blender -b -t 4 --factory-startup --python-exit-code 1 -P art/build.py -- muhlhaus
@@ -167,11 +223,12 @@ Ohne Modellnamen erstellt der erste Blender-Aufruf alle Grundmodelle und der zwe
 ## Prüfen
 
 ```sh
-for test in terrain/terrain terrain/water terrain/collapse terrain/routes models destruction world_state play lake fruit birds blood remains match party
+for test in terrain/terrain terrain/ballistics terrain/water terrain/collapse terrain/routes models avatar thieves raiders towers destruction living_valley festival world_state play lake fruit birds wildlife gold_hare blood_drops blood remains match party
 do
     ./scripts/godot --headless --fixed-fps 60 --script "../tests/$test.gd" || exit 1
 done
 ./scripts/godot --resolution 1280x800 --script ../tests/controls.gd
+./scripts/godot --resolution 1280x800 --fixed-fps 30 --script ../tests/fair_view.gd
 ./scripts/godot --resolution 1440x900 --script ../tests/view.gd
 ./scripts/godot --resolution 1440x900 --script ../tests/destruction_view.gd
 ./scripts/godot --resolution 1440x900 --script ../tests/meadow.gd
@@ -181,7 +238,7 @@ done
 ./scripts/godot --resolution 1920x1080 --disable-vsync --script ../tests/performance.gd
 ```
 
-`world_state.gd` rekonstruiert eine laufende Welle mit teilzerstörten Gebäuden, fallenden Trümmern und geöffneten Höhlen. Der Test prüft auch die folgenden Änderungen nach der Übernahme eines KI-Platzes. Die Spieltests prüfen unter anderem Gruben, Überhänge, Brückeneinsturz, Flutung und Abriss. `destruction.gd` vergleicht Öffnungen, fallende Teile und deren Endlage auf zwei versetzten Spielfeldern. `destruction_view.gd` nimmt dieselben Mechaniken in der laufenden 3D-Szene auf. `match.gd` spielt die neun Solowellen mit regulären Käufen, `party.gd` simuliert 16 Plätze einschließlich 15 Bots. `controls.gd` spielt drei Wellen mit Maus-, Trackpad- und Tastaturereignissen und wechselt zwischen automatischem und manuellem Start. `view.gd` prüft Eingaben und nimmt Szenen für die Sichtkontrolle auf. Die beiden Ergebnisbilder werden gezielt angesteuert. Alle [Netztests](tests/net/README.md#automatisierte-tests) laufen separat.
+`world_state.gd` rekonstruiert eine laufende Welle mit Tierbewegungen, teilzerstörten Gebäuden, fallenden Trümmern und geöffneten Höhlen. Der Test prüft auch die folgenden Änderungen nach der Übernahme eines KI-Platzes. `wildlife.gd` prüft die fünf Tierarten, die Ufergrenze, Treffer und die Rückkehr der Tiere. `gold_hare.gd` prüft Flucht und Belohnung. `terrain/ballistics.gd` prüft Flugbahnen über Land, Wasser und in Höhlen. `blood_drops.gd` prüft, wann und wo die Batzen schmelzen und ob die Menge bei gleichzeitigen Treffern erhalten bleibt. Die Spieltests prüfen unter anderem Gruben, Überhänge, Brückeneinsturz, Flutung und Abriss. `destruction.gd` vergleicht Öffnungen, fallende Teile und deren Endlage auf zwei versetzten Spielfeldern. `destruction_view.gd` nimmt dieselben Mechaniken in der laufenden 3D-Szene auf. `match.gd` spielt die neun Solowellen mit regulären Käufen, `party.gd` simuliert 16 Plätze einschließlich 15 Bots. `controls.gd` spielt drei Wellen mit Maus-, Trackpad- und Tastaturereignissen und wechselt zwischen automatischem und manuellem Start. `view.gd` prüft Eingaben und nimmt Szenen für die Sichtkontrolle auf. Die beiden Ergebnisbilder werden gezielt angesteuert. Alle [Netztests](tests/net/README.md#automatisierte-tests) laufen separat.
 
 ### Lokale Tests und Messungen vom 12. bis 15. Dezember 2026
 

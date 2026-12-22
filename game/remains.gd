@@ -15,6 +15,9 @@ class Piece extends RigidBody3D:
 var arena
 var bodies=Node3D.new()
 var shapes={}
+var boned={}
+var shaft=CylinderMesh.new()
+var knob=SphereMesh.new()
 var material=PhysicsMaterial.new()
 var sphere=SphereShape3D.new()
 var column=BoxShape3D.new()
@@ -26,6 +29,16 @@ var phase=0
 func _ready():
 	arena=get_parent()
 	add_child(bodies)
+	shaft.radial_segments=7
+	shaft.top_radius=1.
+	shaft.bottom_radius=1.
+	shaft.height=1.
+	shaft.cap_top=false
+	shaft.cap_bottom=false
+	knob.radius=1.
+	knob.height=2.
+	knob.radial_segments=7
+	knob.rings=3
 	material.bounce=.14
 	material.friction=.85
 	query.collision_mask=LAYER
@@ -34,8 +47,36 @@ func _ready():
 func _exit_tree():
 	arena.terrain.changed.disconnect(disturb)
 
-func toss(mesh:Mesh,at:Vector3,velocity:Vector3):
+# Bake the ivory shaft and both rounded tips into the painted part once.
+# The model's joint is the local origin. The whole piece shares one draw and box.
+func _with_bone(mesh:Mesh,axis:Vector3):
+	var bounds=mesh.get_aabb()
+	var size=clampf(bounds.size.length()*.31,.16,.38)
+	var end=axis.dot(bounds.get_center())+axis.abs().dot(bounds.size)*.5+size*.73
+	var turn=Basis(Quaternion(Vector3.UP,axis))
+	var surface=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.append_from(mesh,0,Transform3D.IDENTITY)
+	surface.set_material(mesh.surface_get_material(0))
+	var offset=mesh.surface_get_array_len(0)
+	for side in [0,-1,1]:
+		var shape=shaft if side==0 else knob
+		var center=axis*((end-size*.2)*.5 if side==0 else end)+turn.x*side*size*.2
+		var scale=Vector3(size*.17,end+size*.2,size*.17) if side==0 else Vector3.ONE*size*.28
+		surface.set_color(Color("ffe3a3" if side==0 else "fff7d9").srgb_to_linear())
+		var arrays=shape.get_mesh_arrays()
+		for i in arrays[Mesh.ARRAY_VERTEX].size():
+			surface.set_normal(turn*arrays[Mesh.ARRAY_NORMAL][i])
+			surface.add_vertex(center+turn*(scale*arrays[Mesh.ARRAY_VERTEX][i]))
+		for i in arrays[Mesh.ARRAY_INDEX]: surface.add_index(offset+i)
+		offset+=arrays[Mesh.ARRAY_VERTEX].size()
+	return surface.commit()
+
+func toss(mesh:Mesh,at:Vector3,velocity:Vector3,joint:=Vector3.ZERO):
 	if bodies.get_child_count()>=LIMIT: _retire(bodies.get_child(0))
+	if joint!=Vector3.ZERO:
+		if not boned.has(mesh): boned[mesh]=_with_bone(mesh,joint)
+		mesh=boned[mesh]
 	var piece=Piece.new()
 	piece.collision_layer=LAYER
 	piece.collision_mask=1|LAYER
@@ -141,7 +182,7 @@ func _physics_process(_dt):
 		var piece:Piece=bodies.get_child(i)
 		if piece.freeze: continue
 		var at=piece.position
-		if at.y< -13. or absf(at.x)>65. or absf(at.z)>65.:
+		if at.y< -13. or maxf(absf(at.x),absf(at.z))>arena.Terrain.HALF_SIZE+1:
 			piece.free()
 			continue
 		if piece.sleeping or piece.linear_velocity.length()<.23 and piece.angular_velocity.length()<.72:

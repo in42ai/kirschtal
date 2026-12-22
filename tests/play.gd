@@ -81,6 +81,12 @@ func run():
 	a.announce(["arrive",91,2,Vector3(8,3,0),50])
 	a.announce(["arrive",92,0,Vector3(8,0,0),50])
 	a._fire(.1)
+	if not check(a.enemies[91].hp==50 and a.projectiles.size()==1,"broom winds up before hitting"): return
+	a.age+=.2
+	a._fly_projectiles()
+	if not check(a.enemies[91].hp==50,"shot in flight deals no damage"): return
+	a.age+=.5
+	a._fly_projectiles()
 	if not check(a.enemies[91].hp<50 and a.enemies[92].hp==50,"broom affects flyers only"): return
 	a.erase(broom)
 	a.announce(["roll",Vector3(0,0,6)])

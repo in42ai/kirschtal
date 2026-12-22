@@ -13,9 +13,11 @@ class Routes : public RefCounted {
         int work = 0;
         int64_t cost = INT64_MAX;
     };
-    static constexpr int N = 127, ORIGIN = N / 2;
+    // Leave one metre between the route graph and the terrain edge.
+    static constexpr int N = Voxels::HALF_SIZE * 2 - 1, ORIGIN = N / 2;
     std::array<int, N * N + 1> first{};
     std::array<uint8_t, N * N> road_cost{};
+    std::vector<float> walkways;
     std::vector<Point> nodes;
     int bridge_sections = 0x1ffff;
     Vector3 brush_position;
@@ -29,6 +31,7 @@ protected:
 
 public:
     void set_bridge_sections(int mask) { bridge_sections = mask; }
+    void set_walkways(PackedVector3Array cells);
     void set_lanes(Array lanes);
     void set_brush(Vector3 center, float radius, bool add);
     void rebuild(Ref<Voxels> land, PackedVector3Array obstacles, bool bridge);

@@ -147,4 +147,19 @@ class Controls extends Node:
 			failed("Tower not transferred to a player")
 			return
 		print("TAKEOVER ", owner, " ", arena.terrain.checksum())
+		phase = "early wave"
+		if multiplayer.is_server():
+			while arena.waiting > 0: arena._spawn()
+			while not arena.roster.values().all(func(p): return p.ready or p == arena.roster[1]):
+				await get_tree().physics_frame
+			if arena.wave != 1 or arena.roster[1].ready:
+				failed("The previous ready vote carried over to a new wave")
+				return
+		else:
+			while not game.available_wave(arena): await get_tree().physics_frame
+		game.ready_for_wave()
+		while arena.wave == 1: await get_tree().physics_frame
+		if game.building or arena.wave != 2 or not arena.enemies.has(0):
+			failed("Early launch lost the previous wave")
+			return
 		if not multiplayer.is_server(): witnessed.rpc_id(1)

@@ -124,7 +124,12 @@ func run():
 	mouse(false)
 	await frames(37)
 	await capture("treffer")
-	await frames(26)
+	var crater_hits=0
+	for batch in a.pools.drops.pending.values():
+		for drop in batch:
+			if drop.y<-.3: crater_hits+=1
+	if not check(crater_hits>0,"drops miss the crater made by the same egg"): return
+	await frames(78)
 	if not check(not a.pools.depth.is_empty(),"no liquid after group defeat"): return
 	var eye=Camera3D.new()
 	a.add_child(eye)

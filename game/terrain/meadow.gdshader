@@ -1,11 +1,13 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
 
+uniform float map_size;
 uniform sampler2D paths : hint_default_black, filter_linear, repeat_disable;
 
 uniform sampler2D water_mask : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D liquid : hint_default_black, filter_linear, repeat_disable;
 uniform bool stained = false;
+uniform float rain = 0.;
 
 varying vec3 ground;
 varying vec3 slope;
@@ -52,7 +54,7 @@ void fragment() {
 	vec3 natural = mix(stone, meadow, grass);
 
 	// The lane mask is drawn in pitch coordinates, independent of mirroring.
-	vec2 road = texture(paths, p/128.0 + 0.5).rg;
+	vec2 road = texture(paths, p/map_size + 0.5).rg;
 	float wear = 0.18*(tufts - 0.5) + 0.16*(flecks - 0.5);
 	vec3 clay = mix(vec3(0.42, 0.224, 0.089), vec3(0.73, 0.478, 0.209), 0.6*tufts + 0.4*flecks);
 	vec2 cobble = (p + 0.033*vec2(flecks, tufts)) * vec2(2.4, 3.3);
@@ -70,7 +72,7 @@ void fragment() {
 	soil = mix(soil, stone, smoothstep(0.45,0.85, COLOR.g + 0.19*veins));
 	ALBEDO = mix(natural, soil, smoothstep(0.08, 0.78, COLOR.r + 0.09*wear));
 	if (ground.y < -0.5) {
-		float submerged = texture(water_mask, p/128.0 + 0.5).r;
+		float submerged = texture(water_mask, p/map_size + 0.5).r;
 		float wet = submerged * smoothstep(0.85, 1.17, -ground.y);
 		vec3 bed = mix(vec3(0.052,0.17,0.14), vec3(0.46,0.50,0.27), tufts*0.63 + flecks*0.37);
 		float light = sin(p.x*3.1 + sin(p.y*2.7 + TIME) + TIME*0.6)
@@ -79,14 +81,25 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, bed + caustic*vec3(0.09,0.21,0.17),wet);
 	}
 	ROUGHNESS = 0.92;
+	if (rain > .01 && close > .01 && ground.y > -1.) {
+		vec2 uv = p*1.6;
+		vec2 cell = floor(uv);
+		float phase = fract(hash21(cell)+TIME*2.7);
+		vec2 hit = vec2(hash21(cell+1.),hash21(cell+3.))*.44+.28;
+		float distance_from_ring = abs(length(fract(uv)-hit)-phase*.28);
+		float ripple = (1.-smoothstep(.0,.032,distance_from_ring))*(1.-phase);
+		ALBEDO *= 1.-.19*rain;
+		ALBEDO += vec3(.37,.45,.53)*ripple*rain*close*grass;
+		ROUGHNESS -= .44*rain;
+	}
 	if (stained) {
-		vec2 layer = texture(liquid, p / 128.0 + 0.5).rg;
-		if (layer.r > 0.00015 && abs(ground.y - (layer.g/layer.r-layer.r)) < 0.82) {
-			float edge = 0.0003 + 0.0026*flecks + 0.0009*grain;
+		vec2 layer = texture(liquid, p / map_size + 0.5).rg;
+		if (layer.r > 0.00015 && abs(ground.y-layer.g) < .54) {
+			float edge = .00048 + .00125*flecks + .00063*grain;
 			float cover = smoothstep(edge*.52, edge*1.6, layer.r);
-			float pool = smoothstep(0.001, 0.018, layer.r);
-			vec3 pigment = ALBEDO*vec3(.36,.012,.033) + vec3(.052,.0,.004);
-			pigment = mix(pigment,vec3(.236,.001,.004),pool);
+			float pool = smoothstep(.002,.012,layer.r);
+			vec3 pigment = ALBEDO*vec3(.56,.064,.094) + vec3(.073,.0,.005);
+			pigment = mix(pigment,vec3(.092,.001,.008),pool);
 			ALBEDO = mix(ALBEDO, pigment*(.74+.42*flecks), cover);
 			ROUGHNESS = mix(.92, .21, cover);
 		}

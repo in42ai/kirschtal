@@ -12,6 +12,7 @@ var arena
 var burst=preload("res://burst.gd").new()
 var positions={}
 var away={}
+var alert={}
 var flock=[]
 var steeple:Vector3
 
@@ -34,6 +35,7 @@ func setup():
 				arena.add_child(body)
 				for s in [-1,1]:
 					var wing=MeshInstance3D.new()
+					wing.name="FluegelL" if s<0 else "FluegelR"
 					wing.mesh=parts[1 if s<0 else 2]
 					wing.position=Vector3(s*.23,.04,.05)
 					body.add_child(wing)
@@ -48,6 +50,18 @@ func _flight(i,a,b):
 	at.y=lerpf(maxf(at.y,steeple.y+1.6),at.y,smoothstep(4.,16.,distance))
 	return at
 
+func scare(origin:Vector3,end:Vector3,radius:float):
+	for i in positions:
+		if alert.has(i): continue
+		var point=positions[i]
+		if point.distance_to(origin)>radius:
+			if origin==end or point.distance_to(Geometry3D.get_closest_point_to_segment(point,origin,end))>3.: continue
+		arena.announce(["flutter",i,arena.age])
+
+# Climb sharply with fast wingbeats, then glide back onto the normal orbit.
+func _rise(age):
+	return 4.5*smoothstep(0.,.85,age)*(1.-smoothstep(1.,3.8,age))
+
 func tick(_dt):
 	for i in PLUMAGE.size()*2:
 		if away.has(i):
@@ -59,24 +73,28 @@ func tick(_dt):
 		var speed=(1. if i%2==0 else -1.)*(.44-.046*i)
 		var a=i*2.39+arena.age*speed
 		var b=arena.age*(.69+.043*i)+i
-		var at=_flight(i,a,b)
+		var since=arena.age-alert[i] if alert.has(i) else 4.
+		if since>=3.8: alert.erase(i)
+		var at=_flight(i,a,b)+Vector3.UP*_rise(since)
 		positions[i]=at
 		if not arena.show_visuals: continue
 		var bird=flock[i]
-		var direction=_flight(i,a+speed*.1,b+.1*(.69+.043*i))-at
+		var direction=_flight(i,a+speed*.1,b+.1*(.69+.043*i))+Vector3.UP*_rise(since+.1)-at
 		bird.position=at
 		bird.basis=Basis.looking_at(direction).rotated(direction.normalized(),speed*.63)
 		var stroke=.18+.86*sin(arena.age*(16.+i)+i)*smoothstep(-.9,.12,sin(b*2.))
+		if since<1.: stroke=.4+sin(since*31.)
 		bird.get_child(0).rotation.z=-stroke
 		bird.get_child(1).rotation.z=stroke
 
 func pop(index:int,at:Vector3,blood:bool):
 	positions.erase(index)
+	alert.erase(index)
 	away[index]=arena.age+RESPAWN
 	if not arena.show_visuals: return
 	var bird=flock[index]
 	bird.hide()
-	burst.explode(arena,at,[bird.get_child(0).mesh,bird.get_child(1).mesh],true,blood)
+	burst.explode(arena,at,burst.fragments(bird.get_children()),true,blood,.5)
 
 func defeat(at:Vector3,kind:int,blood:bool):
 	if not arena.show_visuals: return

@@ -46,11 +46,12 @@ func _initialize() -> void:
 	var now := int(Time.get_unix_time_from_system())
 	var data := {"id":host.pub,"title":"Knödels Fest","version":Listing.VERSION,"players":2,"wave":3,
 		"building":false,"locked":true,"duel":false}
+	check(Listing.valid(data.merged({"wave":125},true)), "endless wave")
 	var ad := Listing.announcement(host,data,now)
 	check(Listing.read(guest,ad).get("players")==2,"signed listing")
 	check(Listing.read(guest,Listing.announcement(host,data,now-90)).is_empty(),"stale ad")
 	check(Listing.read(guest,Listing.announcement(stranger,data,now)).is_empty(),"different host")
-	for bad in [{"title":"x".repeat(33)},{"title":"fake\nname"},{"title":" "},{"wave":10},{"players":1.5},
+	for bad in [{"title":"x".repeat(33)},{"title":"fake\nname"},{"title":" "},{"wave":-1},{"players":1.5},
 			{"version":"unsupported"},{"players":0},{"players":17},{"password":"unexpected"},{"id":"a".repeat(65)}]:
 		check(not Listing.valid(data.merged(bad,true)), "bad listing "+str(bad))
 	var browser := Browser.new(PackedStringArray(["ws://127.0.0.1:28768"]),PackedStringArray(["127.0.0.1"]))

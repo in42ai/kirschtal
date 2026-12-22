@@ -3,6 +3,9 @@ extends Node3D
 const CLOTH = ["20aea1","ef5738","8e5be0","ffb72a"]
 const HAIR = ["773627","342039","ffc561","cd5330"]
 const TOOLS = ["Pfluecker","Spaten","Spaten","Hammer","Hammer","Hammer","Hammer","Kern","Presse","Ei"]
+const Fair=preload("res://fair.gd")
+const WAIST=.69
+const HIP=.662
 
 var player
 var roster
@@ -17,6 +20,12 @@ static func _tint(mesh,color):
 	cloth.albedo_color=Color(color)
 	mesh.material_override=cloth
 
+# The GLBs are assembled in a common rest pose, with translation-only pivots.
+static func _attach(part,pivot):
+	part.owner=null
+	part.reparent(pivot,false)
+	part.position-=pivot.position
+
 static func _gear(arena):
 	var gear=arena.model("ernte")
 	gear.name="Werkzeug"
@@ -25,7 +34,11 @@ static func _gear(arena):
 	egg.scale=Vector3.ONE*.351
 	egg.position=Vector3(.357,-.088,-.494)
 	gear.add_child(egg)
-	for tool in TOOLS: gear.get_node(tool).hide()
+	var right=gear.get_node("HandR")
+	for tool in gear.get_children():
+		if tool.name in TOOLS or tool.name in ["Lutscher","Axt"]:
+			tool.hide()
+			_attach(tool,right)
 	return gear
 
 static func create(arena,id,index,display_name):
@@ -35,10 +48,16 @@ static func create(arena,id,index,display_name):
 	_tint(art.get_node("Schuerze"),CLOTH[color])
 	_tint(art.get_node("Zopf"),HAIR[color])
 	for i in 4: art.get_node("Hut%d"%i).visible=i==index%4
+	var torso=Node3D.new()
+	torso.name="Oberkoerper"
+	torso.position.y=WAIST
+	art.add_child(torso)
+	for part in art.get_children():
+		if part!=torso and part.name!="Hose": _attach(part,torso)
 	var gear=_gear(arena)
 	gear.rotation.y=PI
-	gear.position.y=1.124
-	art.add_child(gear)
+	gear.position.y=1.124-torso.position.y
+	torso.add_child(gear)
 	var label=Label3D.new()
 	label.name="Name"
 	label.text=display_name
@@ -51,35 +70,77 @@ static func create(arena,id,index,display_name):
 	label.modulate=Color("fff4d6")
 	label.position.y=2.27
 	art.add_child(label)
+	dress(art,Vector3i.ZERO,index)
 	return art
 
-static func _pose(gear,dt,slot,shooting,stride):
-	if gear.get_meta("tool","")!=TOOLS[slot]:
-		gear.set_meta("tool",TOOLS[slot])
-		for tool in TOOLS: gear.get_node(tool).visible=tool==TOOLS[slot]
-	gear.get_node("HandL").rotation.x=stride*.42
+static func dress(art,worn,index):
+	var torso=art.get_node("Oberkoerper")
+	for i in 4: torso.get_node("Hut%d"%i).visible=worn.x==0 and i==index%4
+	for i in 4: torso.get_node(Fair.ITEMS[i]).visible=worn[i/2]==i+1
+	torso.get_node("Schuerze").visible=worn.y==0
+	_weapon(torso.get_node("Werkzeug"),worn.z)
+
+static func _weapon(gear,weapon):
+	gear.set_meta("weapon",weapon)
+	gear.set_meta("slot",-1)
+
+static func _pose(gear,dt,slot,shooting,stride,paddle,first_person=false):
+	if slot>=10: slot=3
 	var right=gear.get_node("HandR")
-	var roll=slot==9 and shooting
-	right.rotation.x=move_toward(right.rotation.x,.46 if roll else 0.,dt*5.)
-	if slot==9: gear.get_node("Ei").visible=not roll and right.rotation.x==0.
+	if gear.get_meta("slot",-1)!=slot:
+		gear.set_meta("slot",slot)
+		gear.set_meta("stroke",0.)
+		var weapon=gear.get_meta("weapon",0)
+		var selected=Fair.ITEMS[weapon-1] if slot==0 and weapon else TOOLS[slot]
+		for tool in right.get_children(): tool.visible=tool.name==selected
+	var stroke=move_toward(gear.get_meta("stroke",0.),1. if shooting else 0.,dt*(12. if shooting else 7.))
+	gear.set_meta("stroke",stroke)
+	var reach=.28 if first_person else 1.
+	# The gear faces -Z, so HandR is on the same side as BeinL after its half turn.
+	gear.get_node("HandL").rotation.x=reach*(-stride*.65+paddle+stroke*.16)
+	var swing=stride*.42-paddle*.24
 	if slot==8:
-		gear.get_node("Presse/Wirbel").rotate_z(dt*(17. if shooting else .87))
+		right.get_node("Presse/Wirbel").rotate_z(dt*(17. if shooting else .87))
+		swing=swing*.28+.14*stroke
+	elif slot==7 or slot==9:
+		swing+=.84*stroke
+		right.get_node(TOOLS[slot]).visible=stroke==0.
+	else:
+		# Lift before chopping down. Turn the shovel up to toss soil back.
+		swing+=.24*sin(stroke*PI)+(.66 if slot==2 else -.65)*stroke*stroke
+	right.rotation=Vector3(reach*swing,reach*.23*stroke if slot<7 else 0.,0.)
 
 static func animate(p,dt,age):
 	var art=p.art
 	var at=p.body.position
 	# Smooth the difference between physics ticks and network interpolation.
 	var previous=art.get_meta("previous",at)
-	art.set_meta("previous",previous.lerp(at,minf(dt*14.,1.)))
-	var delta=at-previous
-	var speed=clampf(Vector2(delta.x,delta.z).length()*3.5,0.,1.)
-	var stride=sin(age*12.+p.home.z)*.61*speed
-	art.get_node("Hose/BeinL").rotation.x=stride
-	art.get_node("Hose/BeinR").rotation.x=-stride
+	var step=previous.lerp(at,minf(dt*14.,1.))-previous
+	art.set_meta("previous",previous+step)
+	var velocity=step.rotated(Vector3.UP,-art.rotation.y)/maxf(dt,.001)
+	var travel=Vector2(velocity.x,velocity.z).limit_length(7.5)
+	var phase=art.get_meta("phase",0.)+travel.length()*dt*1.94
+	art.set_meta("phase",phase)
+	var swim=art.rotation.x/1.1
+	var jump=clampf(absf(velocity.y)*.18,0.,1.)*(1.-swim)
+	var ground=1.-swim-jump
+	var stride=sin(phase)*ground
+	var stroke=age*6.+p.index
+	var kick=travel.y*.092*stride+.46*jump+.36*sin(stroke*2.)*swim
+	var spread=travel.x*.067*stride
+	var left=art.get_node("Hose/BeinL")
+	var right=art.get_node("Hose/BeinR")
+	left.rotation=Vector3(kick,0.,-spread)
+	right.rotation=Vector3(-kick,0.,spread)
+	var lift=cos(phase)*travel.length()*.011*ground
+	left.position.y=HIP+maxf(0.,-lift)
+	right.position.y=HIP+maxf(0.,lift)
 	if not art.visible: return
-	var gear=art.get_node("Werkzeug")
-	gear.rotation.x=.034*absf(stride)
-	_pose(gear,dt,p.slot,p.shooting,stride)
+	var sway=stride*travel.length()/7.5
+	var torso=art.get_node("Oberkoerper")
+	torso.position.y=WAIST+.016*sin(age*3.+p.index)+.55*absf(lift)
+	torso.rotation=Vector3(travel.y*.021*(1.-swim),stride*travel.y*.021,swim*.16*sin(stroke)-sway*.09)
+	_pose(torso.get_node("Werkzeug"),dt,p.slot,p.shooting,kick,swim*(.57+.65*sin(stroke)))
 	art.get_node("Name").global_position=p.body.global_position+Vector3.UP*(.83 if p.down>0 else 2.27)
 
 func setup(arena,p):
@@ -141,10 +202,16 @@ func update(dt,slot,overhead,shooting):
 	boots.visible=player.art.rotation.x<.3
 	boots.global_transform=player.art.global_transform.translated_local(Vector3(0,0,-.8))
 	for side in ["BeinL","BeinR"]:
-		boots.get_node(side).rotation.x=-.44+player.art.get_node("Hose/"+side).rotation.x*.65
-	var stride=player.art.get_node("Hose/BeinL").rotation.x
-	_pose(hands,dt,slot,shooting,stride*.25)
-	var bob=sin(clock*2.7)*.0018+absf(stride)*.004
-	var kick=sin(clock*67.)*.003 if slot==8 and shooting else 0.
-	hands.position=Vector3(.049+stride*.005,bob-.066,kick-.086)
-	hands.rotation.z=stride*.024
+		var leg=player.art.get_node("Hose/"+side)
+		var boot=boots.get_node(side)
+		boot.position.y=leg.position.y
+		boot.rotation=Vector3(-.44+leg.rotation.x*.65,0.,leg.rotation.z*.65)
+	var stride=boots.get_node("BeinL").rotation.x+.44
+	var sway=boots.get_node("BeinL").rotation.z
+	var paddle=player.art.rotation.x*(.52+.59*sin(clock*6.))
+	if hands.get_meta("weapon",0)!=player.worn.z: _weapon(hands,player.worn.z)
+	_pose(hands,dt,slot,shooting,stride,paddle,true)
+	var bob=sin(clock*2.7)*.0018+absf(stride)*.009
+	var kick=sin(clock*TAU*15.)*.005 if slot==8 and shooting else 0.
+	hands.position=Vector3(.049+stride*.012+sway*.016,bob-.066,kick-.086)
+	hands.rotation.z=stride*.063+sway*.09

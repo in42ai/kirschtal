@@ -16,15 +16,22 @@ func _init(world):
 # The map cursor and the host both pick the nearest target before solid scenery.
 func target(origin:Vector3,ray:Vector3,limit:float):
 	var best=null
-	for group in [arena.enemies,arena.birds.positions]:
+	var wild=arena.wildlife
+	for group in [arena.enemies,arena.birds.positions,wild.positions,wild.heads]:
 		var bird=is_same(group,arena.birds.positions)
+		var head=is_same(group,wild.heads)
+		var animal=head or is_same(group,wild.positions)
 		for id in group:
 			var center:Vector3
 			var r=.67
-			if bird:
+			if animal:
+				var stats=wild.SPECIES[wild.kinds[id]]
+				center=group[id]
+				r=stats.head.w if head else stats.body.w
+			elif bird:
 				center=group[id]
 			else:
-				var boss=group[id].kind==4
+				var boss=arena.big_enemy(group[id].kind)
 				center=group[id].at+Vector3.UP*(1.55 if boss else .94)
 				r=1.6 if boss else .94
 			var offset=center-origin
@@ -35,7 +42,7 @@ func target(origin:Vector3,ray:Vector3,limit:float):
 			var distance=maxf(.01,along-sqrt(span))
 			if distance>=limit: continue
 			limit=distance
-			best={"id":id,"bird":bird,"center":center,"at":origin+ray*limit}
+			best={"id":id,"bird":bird,"animal":animal,"center":center,"at":origin+ray*limit}
 	return best
 
 func fire(id,p):
@@ -51,6 +58,9 @@ func fire(id,p):
 		p.shooting=true
 		serial+=1
 		arena.announce(["egg",serial,p.at+Vector3.UP*.62,dir])
+		# The host keeps the player's slot even if an AI takes over in flight.
+		eggs[serial].shooter=p
+		arena.wildlife.scare(p.at,p.at)
 	elif p.slot==APPLE and arena.age+.00001>=p.next_seed:
 		p.next_seed=arena.age+1./15.
 		p.until=arena.age+.11
@@ -68,8 +78,9 @@ func _seed(id,p,ray):
 	if picked:
 		end=picked.at
 		if not p.fill:
-			if picked.bird: arena.announce(["pop",picked.id,picked.center])
-			else: arena._hit(picked.id,9,origin)
+			if picked.animal: arena.wildlife.hit(picked.id,p)
+			elif picked.bird: arena.announce(["pop",picked.id,picked.center])
+			else: arena._hit(picked.id,9+4*p.perks[0],origin)
 	elif hit:
 		var uid=hit.collider.get_meta("uid",-1)
 		if uid in arena.props:
@@ -77,6 +88,7 @@ func _seed(id,p,ray):
 		elif hit.collider.get_parent()==arena.terrain and arena.age>=p.next_edit:
 			p.next_edit=arena.age+.25
 			_sculpt(id,p,end)
+	if not p.fill: arena.wildlife.scare(origin,end)
 	p.trace=end
 	p.pulse=(p.pulse+1)%256
 	spray(p)
@@ -150,7 +162,7 @@ func tick(dt):
 				motion=contact.get_remainder().slide(normal)
 				if motion.length_squared()<.000001: break
 			egg.fuse-=dt
-			if egg.fuse<=0 or _contact(prev,body.position) or maxf(absf(body.position.x),absf(body.position.z))>62.:
+			if egg.fuse<=0 or _contact(prev,body.position) or maxf(absf(body.position.x),absf(body.position.z))>arena.Terrain.HALF_SIZE-2:
 				_explode(id,body.position)
 				continue
 		else:
@@ -164,14 +176,27 @@ func _contact(start,end):
 		var center=e.at+Vector3.UP*.77
 		var closest=Geometry3D.get_closest_point_to_segment(center,start,end)
 		if center.distance_squared_to(closest)<1.32: return true
+	var wild=arena.wildlife
+	for id in wild.positions:
+		var center=wild.positions[id]
+		var closest=Geometry3D.get_closest_point_to_segment(center,start,end)
+		if center.distance_to(closest)<RADIUS+wild.SPECIES[wild.kinds[id]].body.w: return true
 	return false
 
 func _explode(id,at):
+	var shooter=eggs[id].get("shooter")
 	arena.announce(["splat",id,at])
+	# Trace the resulting droplets against the freshly excavated surface.
+	arena._crater(at,1.22)
 	for uid in arena.enemies.keys():
 		var d=at.distance_to(arena.enemies[uid].at+Vector3.UP*.77)
-		if d<4.2: arena._hit(uid,roundi(130.-d*23.),at)
-	arena._crater(at,1.22)
+		if d<4.2:
+			arena.launch(uid,at,11.-d)
+			arena._hit(uid,roundi(130.-d*23.),at)
+	var wild=arena.wildlife
+	for uid in wild.positions.keys():
+		if at.distance_to(wild.positions[uid])<4.2: wild.hit(uid,shooter)
+	wild.scare(at,at,15.)
 
 func splat(id,at):
 	eggs[id].body.queue_free()

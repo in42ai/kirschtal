@@ -17,6 +17,7 @@ class Probe extends Node:
 	var finished := false
 	var notices := []
 	var saw_motion := false
+	var saw_attack := false
 	var saw_egg := false
 	var saw_seed := false
 	var age := 0.0
@@ -61,7 +62,7 @@ class Probe extends Node:
 		for i in SIDES.size():
 			if me != 1 and not SIDES[i].has(me): continue
 			var a = Arena.new()
-			a.position.x = 200 * i
+			a.position.x = 340 * i
 			add_child(a)
 			a.setup(181, i, SIDES[i], me, me == 1)
 			if a.roster.has(3):
@@ -72,7 +73,7 @@ class Probe extends Node:
 			if a.local_side: local = a
 		sync.bind(arenas)
 		if me == 3:
-			local.terrain.edit(local.ground(40,40), 2.5, false)
+			local.terrain.edit(local.ground(104,104), 2.5, false)
 		if me != 1:
 			loaded.rpc_id(1)
 
@@ -84,6 +85,12 @@ class Probe extends Node:
 		begin.rpc()
 		for a in arenas:
 			a.hp = 505 + a.team
+			a.wildlife.hit(a.team)
+			if a.team == 0:
+				var hare = a.wildlife.gold_id
+				a.wildlife.paths[hare].return_at = a.age
+				a.wildlife.tick()
+				a.wildlife.hit(hare, a.roster[3])
 			for uid in a.props.keys():
 				var house = a.props[uid]
 				if house.kind != "haus": continue
@@ -94,6 +101,8 @@ class Probe extends Node:
 			a.announce(["defeat", 1])
 			a.announce(["arrive", 10+a.team, 2, a.ground(0,-42), 73+a.team])
 			a.enemies[10+a.team].anger = 3.2
+			a.enemies[10+a.team].cool = 1.2
+			a.enemies[10+a.team].skill = 9.0
 			a.announce(["roll", a.ground(4,4)])
 			a.flash(Vector3.UP, Vector3.ZERO, Color.WHITE)
 		await get_tree().create_timer(5).timeout
@@ -108,7 +117,8 @@ class Probe extends Node:
 	func begin() -> void:
 		playing = true
 		if me == 2:
-			sync.action(1, local.ground(11,-8))
+			sync.choose(1)
+			sync.action(1, local.fair.buried.values()[0]+Vector3.UP*.48)
 		if me == 3:
 			sync.action(3, Vector3.ZERO)
 		if me == 4:
@@ -136,6 +146,8 @@ class Probe extends Node:
 			local.walk(local.roster[me], dt)
 		for a in arenas:
 			a.tick(dt)
+		var thief = local.enemies.get(10+local.team)
+		if thief and thief.cool > 0 and thief.skill > 6: saw_attack = true
 		if local.roster.has(2) and local.roster[2].pulse > 0 and local.roster[2].shooting:
 			saw_seed = true
 		for egg in local.fruit.eggs.values():
@@ -145,6 +157,9 @@ class Probe extends Node:
 
 	@rpc("authority", "reliable")
 	func verify(hashes: PackedInt64Array, position: Vector3, props: int, ruins: Dictionary) -> void:
+		if local.wildlife.positions.has(local.team) or not local.wildlife.positions.has(1 - local.team):
+			_failed("Animal hit applied to the wrong arena")
+			return
 		if saw_seed != (me != 4) or saw_egg != (me == 4) or not local.fruit.eggs.is_empty():
 			_failed("Missing team-specific seeds or egg movement and detonation")
 			return
@@ -169,14 +184,19 @@ class Probe extends Node:
 		if p.at.distance_to(position) > .3 or (me == 2 and p.at.distance_to(p.home) < 2):
 			_failed("Position mismatch %s, expected %s" % [p.at,position])
 			return
-		if (me == 2 and p.earth <= 0) or (me == 4 and p.gold != 100):
+		if me == 3 and p.gold != 140 + local.wildlife.GOLD_BONUS:
+			_failed("Missing gold hare reward for guest")
+			return
+		if me == 2 and (p.worn.x != 2 or not (p.owned & 2)):
+			_failed("Missing fox hat")
+		if (me == 2 and (p.earth <= 0 or p.gold != 140 + local.fair.LOOT - local.fair.PRICE[1])) or (me == 4 and p.gold != 100):
 			_failed("Budget mismatch %s %s" % [p.earth, p.gold])
 			return
 		if notices.size() != int(me == 3) or local.defeats != 1 or local.hp != 505 + local.team:
 			_failed("Wrong team or notice %s, defeats %d, health %d" % [notices, local.defeats, local.hp])
 			return
 		var e = local.enemies.get(10+local.team)
-		if local.enemies.size() != 1 or not e or e.hp != 73 + local.team or e.anger < 2:
+		if local.enemies.size() != 1 or not e or e.hp != 73 + local.team or e.anger < 2 or not saw_attack:
 			_failed("Enemy mismatch")
 			return
 		if not local.pit or local.pit.at == local.pit.start:

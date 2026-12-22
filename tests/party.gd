@@ -21,6 +21,8 @@ func run():
 	print("COOP ",game.state,"  wave ",a.wave,"  hp ",a.hp,"  defeated ",a.defeats,"  seconds ",ticks/60)
 	if game.state!="end" or a.roster.size()!=16 or a.defeats<=0:
 		printerr("Cooperative match did not finish")
+		for e in a.enemies.values():
+			printerr(a.THIEVES[e.kind]," ",e.at," next ",a.routes.step(e.at)," floor ",a._walk_floor(e.at))
 		quit(1)
 		return
 	game.replay()

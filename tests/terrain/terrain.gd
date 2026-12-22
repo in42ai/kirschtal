@@ -33,7 +33,7 @@ func run() -> void:
 	var start := Time.get_ticks_usec()
 	land.setup(SEED)
 	print("Created terrain in ", (Time.get_ticks_usec() - start) / 1000.0, "ms")
-	check(land.section_hashes().size() == 64, "Wrong section count")
+	check(land.section_hashes().size() == 196, "Wrong section count")
 	check(land.height_at(0,0) == 0.0, "Lawn must be at 0 m")
 	check(land.height_at(0,-30) == 1.5, "Incorrect gorge")
 	for x in [-9,9]:
@@ -85,9 +85,20 @@ func run() -> void:
 			count += 1
 	check(count == 4 and replica.section_hashes() == after, "Incorrect regional repair")
 	check(not replica.write_section(0,PackedByteArray([1,2])), "Accepted truncated data")
+	# The far corner has an extra row and column of samples and an ID above 63.
+	var corner := Vector3(104,land.height_at(104,104),104)
+	check(land.edit(corner,2,false)>0, "Cannot dig in outer meadow")
+	var edited := land.section_hashes()
+	check(edited[195]!=after[195] and edited.slice(0,195)==after.slice(0,195), "Wrong corner sector")
+	var repairs := PackedVector3Array()
+	replica.changed.connect(func(center,_radius): repairs.append(center))
+	check(replica.write_section(195,land.read_section(195)) and replica.section_hashes()==edited, "Corner repair failed")
+	check(repairs==PackedVector3Array([Vector3(104,14,104)]), "Wrong repair centre")
 	replica.queue_free()
 	await physics_frame
 	await physics_frame
+	check_collision(104,104,land.height_at(104,104))
+	check_collision(-111,-111,land.height_at(-111,-111))
 	for i in range(-6,7):
 		check_collision(i*0.25,0,land.height_at(i*0.25,0))
 		check_collision(0,i*0.25,land.height_at(0,i*0.25))

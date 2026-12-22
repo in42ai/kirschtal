@@ -193,6 +193,8 @@ def tante():
 
 
 def spieler():
+    from fair import outfits
+    outfits()
     # The trouser assembly also appears below the camera in first person.
     waist = Part("Hose")
     waist.ball((0,.018,.712),(.303,.222,.221),NAVY,12,power=.78)

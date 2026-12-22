@@ -28,9 +28,17 @@ func center(prop, key):
 
 
 func build():
+	host.endless = true
 	host.prepare(6)
+	host.fair.choose(2, 1, 0)
+	host.fair.choose(2, host.fair.offers(host.roster[2])[0], 5)
+	host.guard.phase = host.guard.CHASE
+	host.guard.at = Vector3(3.2, 0, 7.1)
+	host.guard.ends = 193.
+	host.announce(["treasure",host.fair.buried.keys()[0],host.roster[2].index])
 	host.begin()
 	host.age = 187.4
+	host.powder.ignite(find("pulverfass"))
 	host.hp = 505
 	host.defeats = 108
 	host.roster[2].gold = 72
@@ -65,9 +73,16 @@ func build():
 			host.announce(["land", id, host.debris.moving[id].body.transform, false])
 	host._damage(host.bridge_id, 120, center(host.props[host.bridge_id], "K_8"))
 	for i in 7: host._spawn()
+	host.enemies[0].at = host.ground(8, 13)
+	host._fire(0.1)
+	check(host.projectiles.size() == 1, "tower shot in progress")
 	host.enemies[2].hp -= 16
 	host.enemies[2].slow = 0.8
 	host.announce(["pop", 3, host.birds.positions[3]])
+	host.wildlife.tick()
+	host.wildlife.hit(0)
+	host.birds.tick(0.)
+	host.wildlife.scare(host.birds.positions[0],host.birds.positions[0])
 	host.announce(["egg", 7, Vector3(3, 1, 6), Vector3.LEFT])
 	host.announce(["roll", host.ground(0, -17)])
 	host._roll(0.65)
@@ -96,15 +111,37 @@ func run():
 	var second = bytes_to_var(var_to_bytes(WorldState.capture(guest)))
 	for key in received:
 		check(received[key] == second[key], "snapshot mismatch " + key)
+	var barrel = find("pulverfass")
+	check(guest.props[barrel].hp == 0, "barrel fuse burning")
+	if guest.show_visuals:
+		check(guest.props[barrel].art.has_node("Funke"), "fuse spark restored")
 	check(host.props.keys() == guest.props.keys(), "obstacle ordering")
 	check(guest.terrain.checksum() == host.terrain.checksum(), "terrain checksum")
 	check(guest.roster[-1].body.position == host.roster[-1].at, "character position")
 	check(not guest.birds.positions.has(3), "missing bird")
+	check(guest.birds.alert.has(0), "alarmed bird on join")
+	check(guest.wildlife.positions.has(guest.wildlife.gold_id), "golden hare on join")
+	check(not guest.wildlife.positions.has(0), "hunted animal must stay hidden on join")
+	check(guest.wildlife.positions[1].is_equal_approx(host.wildlife.positions[1]), "same trail on join")
 	if guest.show_visuals:
 		check(not guest.birds.flock[3].visible, "missing bird is hidden")
 		check(not guest.caves.cracks.is_empty(), "cave cracks")
 	host.event_sent.connect(func(data): guest.apply_event(bytes_to_var(var_to_bytes(data))))
+	host.age += 1.0
+	guest.age = host.age
+	host._fly_projectiles()
+	guest._fly_projectiles()
+	check(guest.projectiles.is_empty() and host.enemies[0].hp < guest.enemies[0].hp, "only host applies tower damage")
+	host._fire(1.0)
+	check(guest.projectiles.size() == 1 and guest.projectiles[0].origin == host.projectiles[0].origin, "next shot replicated")
 	host.announce(["defeat", 2])
+	host.wildlife.hit(1)
+	check(not guest.wildlife.positions.has(1), "animal hit forwarded")
+	host.age += host.wildlife.RESPAWN
+	guest.age = host.age
+	host.wildlife.tick()
+	guest.wildlife.tick()
+	check(guest.wildlife.positions[1].is_equal_approx(host.wildlife.positions[1]), "same respawn on both peers")
 	host.announce(["stop"])
 	host.announce(["splat", 7, Vector3(3, 1, 6)])
 	host.announce(["earth", host.ground(6, -8), 1.5, false])

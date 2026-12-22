@@ -5,6 +5,10 @@ signal changed(center: Vector3, radius: float)
 signal detached(pieces: Array)
 signal restored
 
+const HALF_SIZE = 112
+const SIZE = HALF_SIZE * 2
+const SECTORS = SIZE / 16
+
 var voxels := Voxels.new()
 var _material := ShaderMaterial.new()
 var _meshes: Array[MeshInstance3D] = []
@@ -18,6 +22,7 @@ func setup(seed_value: int) -> void:
 	voxels.setup(seed_value)
 	_initial_hashes = voxels.section_hashes()
 	_material.shader = preload("res://terrain/meadow.gdshader")
+	_material.set_shader_parameter("map_size", SIZE)
 	_pending.clear()
 	_batch_depth = 0
 	_publish()
@@ -156,6 +161,6 @@ func restore_sections(sections: Dictionary, hashes: PackedInt64Array) -> bool:
 func write_section(id: int, data: PackedByteArray) -> bool:
 	if not voxels.write_section(id, data):
 		return false
-	var center := Vector3((id % 8) * 16 - 56, 14, (id / 8) * 16 - 56)
+	var center := Vector3((id % SECTORS) * 16 + 8 - HALF_SIZE, 14, (id / SECTORS) * 16 + 8 - HALF_SIZE)
 	_changed(center, 28.0)
 	return true

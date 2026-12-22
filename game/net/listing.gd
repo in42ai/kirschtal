@@ -1,6 +1,6 @@
 extends RefCounted
 ## Only the public fields in this schema travel over discovery channels.
-const VERSION = "kirschtal-3"
+const VERSION = "kirschtal-7"
 const KIND = 34883
 const TTL = 90
 const MAX_TITLE = 32
@@ -20,7 +20,7 @@ static func valid(entry: Dictionary) -> bool:
 	if entry.get("duel") is not bool or entry.get("locked") is not bool or entry.get("building") is not bool: return false
 	for key in ["players", "wave"]:
 		if typeof(entry.get(key)) not in [TYPE_FLOAT, TYPE_INT] or entry[key] != int(entry[key]): return false
-	return entry.players >= 1 and entry.players <= 16 and entry.wave >= 0 and entry.wave <= 9
+	return entry.players >= 1 and entry.players <= 16 and entry.wave >= 0 and entry.wave <= 2147483647
 
 
 static func query() -> Dictionary:

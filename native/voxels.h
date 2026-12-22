@@ -12,21 +12,28 @@ namespace godot {
 class Voxels : public RefCounted {
     GDCLASS(Voxels, RefCounted)
 
-    // 0.5 m samples. Columns run from bedrock (-10 m) to sky (+38 m).
-    static constexpr int W = 257, H = 97, TILE = 32, SIDE = 8;
+public:
+    // Inclusive half-metre lattice, centred on the festival lawn.
+    static constexpr int HALF_SIZE = 112, ORIGIN = HALF_SIZE * 2, W = ORIGIN * 2 + 1;
+
+private:
+    // Columns run from bedrock (-10 m) to sky (+38 m).
+    static constexpr int H = 97, TILE = 32, SIDE = (W - 1) / TILE;
+    static_assert((W - 1) % TILE == 0);
     static constexpr int COUNT = SIDE * SIDE;
     // Keep transfer sectors large enough to compress well, but bound the
     // cost of rebuilding Jolt collision to 8 m squares.
     static constexpr int PATCH = TILE / 2, ROW = (W - 1) / PATCH;
     std::vector<int16_t> field;
-    std::vector<int16_t> ground;
+    // Natural elevations in millimetres can exceed 32,767 on the north ridge.
+    std::vector<int32_t> ground;
     std::vector<uint8_t> supported;
     std::vector<uint8_t> visited;
     static constexpr int WATER_Y = 18; // y = -1 m
     PackedByteArray water;
     void refresh_water();
     std::bitset<ROW * ROW> dirty_mesh;
-    uint64_t dirty_hash = 0;
+    std::bitset<COUNT> dirty_hash;
     std::array<int64_t, COUNT> hashes{};
     float edit_extent = 0;
     Array pieces;
@@ -55,6 +62,7 @@ public:
     float water_distance(float x, float z) const;
     PackedByteArray water_mask();
     bool in_water(float x, float z);
+    PackedVector4Array ballistic_hits(Vector3 origin, const PackedVector3Array &velocities, float gravity);
     float height_at(float x, float z) const;
     float floor_at(float x, float y, float z) const;
     PackedFloat32Array layers_at(float x, float z) const;

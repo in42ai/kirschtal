@@ -15,7 +15,7 @@ Führe die Tests nach der [Einrichtung auf dem Mac](../../README.md#aus-dem-quel
 | `.tools/net/venv/bin/python tests/net/run.py --guests 15` | Je Gast 32 KiB in beide Richtungen, Ablehnung in einer vollen und einer gesperrten Partie, Host-Abbruch |
 | `.tools/net/venv/bin/python tests/net/sync_test.py` | Vier Spieler in zwei Teams, Bewegungskorrektur, Rückkehr nach einem Sturz, private Hinweise, Ressourcen und Reparatur eines Geländeabschnitts |
 | `.tools/net/venv/bin/python tests/net/match.py` | Spielliste, 8 gegen 8, Gastabbruch, KI-Ersatz, Übernahme desselben Platzes während der Welle, Spielende und erneute Lobby |
-| `.tools/net/venv/bin/python tests/terrain/stress.py` | 384 Erdarbeiten, absichtliche Abweichung eines Geländeabschnitts und Abgleich aller 64 Prüfsummen bei 15 Gästen |
+| `.tools/net/venv/bin/python tests/terrain/stress.py` | 384 Erdarbeiten, absichtliche Abweichung eines Geländeabschnitts und Abgleich aller 196 Prüfsummen bei 15 Gästen |
 | `.tools/net/venv/bin/python tests/net/load.py` | 16 Spieler, 150 gleichzeitig aktive Gegner, Erdarbeiten, Gebäudeeinsturz und Reparatur einer Abweichung |
 
 Die Lastmessung läuft ohne Grafikausgabe. Jeder Spieler sendet 24 Befehle zum Graben oder Aufschütten. Von jedem muss mindestens eine wirksame Änderung ankommen, insgesamt mindestens 80 Prozent. Das 95. Perzentil der Zeit vom Aktionsaufruf beim Host bis zum Abschluss der Gelände- und Wegaktualisierung darf 250 ms nicht überschreiten. Am Ende müssen alle Gäste die gleichen Hindernisse, Geländeprüfsummen und bis auf einen Zentimeter die gleichen Gegnerpositionen sehen.

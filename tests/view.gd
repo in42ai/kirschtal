@@ -69,7 +69,7 @@ func run():
 	await capture("see")
 	viewpoint(Vector3(36,1.8,36),Vector3(47,2.,27))
 	await capture("muehlbach")
-	viewpoint(Vector3(54,1.85,34),Vector3(64,3,32))
+	viewpoint(Vector3(102,1.85,34),Vector3(112,3,32))
 	await capture("quelle")
 	viewpoint(Vector3(19,-3.15,32),Vector3(28,-3.45,34))
 	await capture("tauchen")
@@ -88,7 +88,9 @@ func run():
 	await capture("niederlage")
 	game.replay()
 	game.start_wave(9)
-	game._finish([[600,243]])
+	var defeated=0
+	for number in range(1,10): defeated+=game.mine.wave_size(number)
+	game._finish([[600,defeated]])
 	for i in 45: await physics_frame
 	await capture("sieg")
 	game.leave()
