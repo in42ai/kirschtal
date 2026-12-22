@@ -1,5 +1,5 @@
 extends SceneTree
-# Drive a complete match with ordinary purchases and no changes to game balance.
+# Drive a complete match with a trench, ordinary purchases and no changes to game balance.
 func _initialize():
 	call_deferred("run")
 
@@ -10,17 +10,13 @@ func run():
 	game.solo()
 	game.set_physics_process(false)
 	var a=game.mine
-	var plan=[
-		[[3,4,-6],[3,-6,-6],[3,-8,3]],
-		[[10,-6,-6]],
-		[[5,5,0]],
-		[[3,9,-2],[10,4,-6]],
-		[[10,5,0]],
-		[[4,1,-9]],
-		[[3,-1,6]],
-		[[10,9,-2]],
-		[[3,-2,-10]],
-	]
+	# One ring with a single opening leads all three lanes past the same towers.
+	var ring=[]
+	for i in 62:
+		var angle=i*TAU/62
+		if absf(angle_difference(angle,PI*.25))>=.35: ring.append(Vector2.from_angle(angle)*12.)
+	var plan=[[3,8,3],[3,3,8],[3,-6,-6],[10,8,3],[5,5,0],[3,4,-6],[10,3,8],[10,5,0],[4,0,8.6],[3,-4,7],
+		[10,4,-6],[3,8,-3],[10,-6,-6],[10,0,8.6]]
 	var ticks=0
 	var last_wave=0
 	var expected=0
@@ -32,9 +28,40 @@ func run():
 				return
 			last_wave=a.wave
 			expected+=a.wave_size(a.wave)
-			for order in plan[a.wave-1]:
-				game.sync.action(order[0],a.ground(order[1],order[2]))
+			var chores=[]
+			if a.wave==1: chores=ring.map(func(at): return a.ground.bind(at.x,at.y))
+			# Loggers bridge the trench. Undermine the inner end of each deck.
+			for span in a.log_bridges:
+				if span[0].length()<22.: chores.append(func(): return a.ground(span[1].x,span[1].z)+Vector3.DOWN*.5)
+			for spot in chores:
+				game.sync.action(1,spot.call())
+				for i in 15: game._physics_process(1./60)
+			if a.routes_dirty: a.rebuild()
+			if a.wave==1:
+				var lengths=a.ENTRY.map(func(gate): return a.routes.path(a.ground(gate.x,gate.y)))
+				if lengths[0].size()<120 or lengths[0][-1].length()>1.:
+					printerr("Trench does not lengthen the route: ",lengths[0].size())
+					quit(1)
+					return
+			while plan:
+				var order=plan[0]
+				var at=a.ground(order[1],order[2])
+				var tower=a.TOWER_ACTIONS.find(order[0])
+				if order[0]==10:
+					var uid=a.tower_at(at)
+					if uid<0: # Lost to a bomb.
+						plan.pop_front()
+						continue
+					tower=a.props[uid].tower
+				var gold=a.roster[1].gold
+				if gold<a.COST[tower]: break
+				plan.pop_front()
+				game.sync.action(order[0],at)
 				for i in 12: game._physics_process(1./60)
+				if a.roster[1].gold>=gold:
+					printerr("Purchase failed ",order)
+					quit(1)
+					return
 			game.ready_for_wave()
 			print("WAVE ",a.wave,"  HP ",a.hp,"  gold ",a.roster[1].gold,"  defeated ",a.defeats,"  elapsed ",ticks/60)
 		game._physics_process(1./60)

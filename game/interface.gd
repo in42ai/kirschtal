@@ -736,6 +736,9 @@ func update(dt):
 		if timer<=0: status.hide()
 	if main.state!="play": return
 	var a=main.mine
+	if timer<=0:
+		status.visible=a.unguarded_sky()
+		if status.visible: status.text=tr("Keine Luftabwehr! Baue mit 6 einen Schneebesen")
 	var p=main.camera.player
 	var slot=main.camera.slot
 	life.text=tr("Kirschschüssel    %d / %d")%[a.hp,a.bowl_limit]
@@ -758,7 +761,7 @@ func update(dt):
 	automatic.text="Auto an   T" if main.auto_wave else "Auto aus   T"
 	lineup.visible=main.building
 	if main.building:
-		var types=["Löffelfüße","Siebträger & Schleime","Maulwürfe & Holzfäller","Segler & Ballons","Sahneschläger","Luftangriff und Heiler","Alle Typen","Alle Typen","Tante Einmach"]
+		var types=["Löffelfüße","Siebträger & Schleime","Maulwürfe, Holzfäller, ein Segler","Segler & Ballons","Sahneschläger","Luftangriff und Heiler","Alle Typen","Alle Typen","Tante Einmach"]
 		var desc=types[a.wave-1] if a.wave<=9 and not (a.endless and a.wave==9) else "Alle Typen"
 		if a.wave%5==0: desc="Riesenangriff"
 		lineup.text=tr("%d Gegner")%a.wave_size(a.wave)+"  ·  "+tr(desc)
@@ -786,6 +789,9 @@ func update(dt):
 		if main.camera.overhead and main.camera.break_in: tip="Am roten Punkt brechen die Diebe durch"
 		if main.camera.foundation: tip="Achtung, hier könnte ein Fundament wegbrechen"
 		if main.camera.error and affordable: tip=main.camera.error
+	if index in [1,2] and not hovered and main.camera.overhead and not main.camera.break_in:
+		var lengths=main.camera.detours.map(func(d): return "%d m"%d.y if d.x==d.y else "%d → %d m"%[d.x,d.y])
+		if lengths: info+="  ·  "+tr("Weg %s")%" / ".join(lengths)
 	info+="  ·  "+tr(tip)
 	if typeof(main.camera.aim)==TYPE_OBJECT and is_instance_valid(main.camera.aim) and main.camera.aim.has_meta("uid"):
 		var obj=a.props.get(main.camera.aim.get_meta("uid"))

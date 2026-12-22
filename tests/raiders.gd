@@ -67,6 +67,8 @@ func waves():
 		check(types.has(Thief.SLIME),"slimes from wave two")
 		check(types.has(Thief.MOLE)==(number>=3),"moles from wave three")
 		check(types.has(Thief.LOGGER)==(number>=3),"loggers from wave three")
+		var gliders=types.count(Thief.GLIDER)
+		check(gliders==int(number==3) if number<4 else gliders>1,"one scout before the gliders")
 		check(types.has(Thief.BALLOON)==(number>=4),"balloons from wave four")
 		check(types.count(Thief.KING)==int(number%5==0),"one king every fifth wave")
 		check(types.count(Thief.BOSS)==int(number==9),"original campaign finale")

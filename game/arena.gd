@@ -21,6 +21,10 @@ const DIG = 1.65
 const MOUND = 1.42
 const CONTACT = 2.45
 const START_HP = 600
+# Tokens for each player: before every wave, and spread over the thieves in it.
+const ALLOWANCE = 30
+const BOUNTY = 25
+const FIRST_GLIDER = 3
 const BEDROCK_Y = -10.0 # Bottom sample of the voxel field.
 
 var endless=false
@@ -45,6 +49,8 @@ var age=0.
 var pit=null
 var pit_ready=true
 var defeats=0
+var bounty=0.
+var purse=0.
 var helper_clock=0.
 var next_thief=0
 var ping_at=Vector3.ZERO
@@ -379,7 +385,7 @@ func prepare(number):
 	if is_host and number>1:
 		for id in roster:
 			var p=roster[id]
-			p.gold+=55+50*p.perks[4]
+			p.gold+=ALLOWANCE+50*p.perks[4]
 			if p.bot and number>p.next_bonus: fair.choose(id,fair.offers(p)[0],p.next_bonus)
 
 func wave_size(number):
@@ -389,6 +395,7 @@ func wave_size(number):
 
 func begin():
 	waiting=wave_size(wave)
+	bounty=float(BOUNTY)/waiting
 	for p in roster.values(): p.ready=false
 
 func gate_count():
@@ -399,7 +406,8 @@ func _spawn():
 	var pos=ground(gate.x,gate.y)
 	var kind=0
 	if sent%4==2 and wave>=2: kind=1
-	if sent%6==4 and wave>=4: kind=2
+	# A lone scout, then a few gliders, before they come in numbers.
+	if sent==16 if wave==FIRST_GLIDER else (wave>FIRST_GLIDER and sent%(10 if wave==4 else 6)==4): kind=2
 	if sent%8==5 and wave>=5: kind=3
 	if wave>=2 and sent%13==7: kind=Thieves.SLIME
 	if wave>=3 and sent%19==9: kind=Thieves.MOLE
@@ -408,11 +416,19 @@ func _spawn():
 	if wave%5==0 and sent==4: kind=Thieves.KING
 	if wave==9 and not endless and sent==4: kind=Thieves.BOSS
 	if airborne(kind): pos.y+=4
-	var life=roundi(LIFE[kind]*(1.+.13*(wave-1))*(1.+(roster.size()-1)*.095))
-	announce(["arrive",next_thief,kind,pos,life])
+	announce(["arrive",next_thief,kind,pos,_life(kind)])
 	next_thief+=1
 	waiting-=1
 	sent+=1
+
+func _life(kind):
+	var growth=.13*(wave-1)
+	# Late columns on foot outlast the towers unless a detour keeps them in range.
+	if not airborne(kind): growth+=.4*maxi(0,wave-4)
+	return roundi(LIFE[kind]*(1.+growth)*(1.+(roster.size()-1)*.095))
+
+func unguarded_sky():
+	return wave>=FIRST_GLIDER and not props.values().any(func(p): return p.tower in [2,4])
 
 func swimming(at:Vector3):
 	return at.y<Water.LEVEL-.68 and terrain.voxels.in_water(at.x,at.z)
@@ -657,7 +673,15 @@ func _hit(uid,amount,source,tower_id=-1):
 	if e.hp>0: scatter_gear(uid,source)
 	else:
 		if guard.phase==guard.WATCH: guard.rage=minf(100.,guard.rage+3.)
+		if e.kind!=Thieves.SMALL: _reward()
 		announce(["defeat",uid])
+
+# The whole team earns the same, whoever lands the last hit.
+func _reward():
+	purse+=bounty
+	var coins=floori(purse+.0001)
+	purse-=coins
+	for p in roster.values(): p.gold+=coins
 
 func report():
 	var best=tower_results.values()
@@ -1030,7 +1054,7 @@ func _helper(id):
 		if obj.owner==id and obj.level==1 and p.gold>=COST[obj.tower]:
 			act(id,10,obj.at)
 			return
-	var slot=3+((wave+absi(id))%4 if wave>=4 else absi(id)%2)
+	var slot=3+((wave+absi(id))%4 if wave>=FIRST_GLIDER else absi(id)%2)
 	if p.gold<COST[slot-3]: return
 	for j in 10:
 		var offset=Vector3(0,0,-random.randf_range(6,15)).rotated(Vector3.UP,random.randf_range(-1.85,.35))

@@ -19,17 +19,17 @@ func run():
 	var a=game.mine
 	var p=a.roster[1]
 	var fair=a.fair
-	check(a.endless and a.wave==1 and fair.buried.size()>=12,"Endless game with buried loot")
+	check(a.endless and a.wave==1 and fair.buried.size()==8,"Endless game with buried loot")
 	var at=fair.buried.values()[0]+Vector3.UP*.48
 	a.sculpt(p,at,a.DIG,false)
 	fair.excavate(p,at,a.DIG)
-	check(p.gold==185,"Digging the same chest twice only pays once")
+	check(p.gold==170,"Digging the same chest twice only pays once")
 	for i in [0,2,5]: game.sync.choose(i)
-	check(p.gold==87 and p.worn==Vector3i(1,3,6),"Hat, cape and weapon equipped")
+	check(p.gold==72 and p.worn==Vector3i(1,3,6),"Hat, cape and weapon equipped")
 	game.sync.choose(5)
 	check(p.worn.z==0,"Unequip axe")
 	game.sync.choose(5)
-	check(p.worn.z==6 and p.gold==87,"Never pay twice")
+	check(p.worn.z==6 and p.gold==72,"Never pay twice")
 	p.gold=0
 	for i in [-1,1,6]: game.sync.choose(i)
 	check(p.worn==Vector3i(1,3,6) and p.gold==0,"Insufficient funds and invalid item ids")
@@ -72,6 +72,7 @@ func run():
 	game._progress(.01)
 	check(game.state=="play" and game.building and a.wave==10 and a.wave_size(10)>a.wave_size(9),"Wave ten follows wave nine")
 	a.begin()
+	var tokens=p.gold
 	for i in 5: a._spawn()
 	check(a.enemies.values()[-1].kind==a.Thieves.KING,"Next giant guaranteed")
 	var tower=a.next_uid
@@ -80,6 +81,13 @@ func run():
 	a._hit(112,60,Vector3.ZERO,tower)
 	var report=a.report()
 	check(report[2]==413 and report[3][0].kills==1 and report[3][0].damage==13,"Tower ranking and effective damage")
+	for i in a.waiting:
+		var id=200+10*i
+		a.announce(["arrive",id,a.Thieves.SLIME if i%9==0 else 0,a.ground(0,30),20])
+		a._hit(id,20,Vector3.ZERO)
+	# Shields stop most of a frontal hit.
+	for e in a.enemies.values(): a._hit(e.uid,e.hp*4,Vector3.ZERO)
+	check(a.enemies.is_empty() and p.gold==tokens+a.BOUNTY,"A whole wave pays its bounty once, slime children pay nothing")
 	a.hp=0
 	game._progress(.01)
 	check(game.state=="end","Endless game ends on defeat")

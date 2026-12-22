@@ -8,7 +8,7 @@ in42 GmbH · [Impressum / Legal notice](https://in42ai.github.io/kirschtal/impre
 
 Dig trenches, build towers and keep nine waves of jam thieves away from a bulldog’s picnic. Play solo, with AI, in co-op or in two teams of up to eight. Switch between first person and the overhead building view with **V**.
 
-Pick **Endless** to keep defending for as long as your bowl holds. Every fifth wave brings a Cherry Giant. Use **Shift + 1–6** for the six extra towers, **G** for the fair shop and **F1–F3** to claim a milestone reward. Dig at a sparkling gold X for 45 tokens.
+Pick **Endless** to keep defending for as long as your bowl holds. Every fifth wave brings a Cherry Giant. Use **Shift + 1–6** for the six extra towers, **G** for the fair shop and **F1–F3** to claim a milestone reward. Every thief you catch earns tokens for the whole team. Dig at a sparkling gold X for 30 more.
 
 Press **Enter** to start a wave. Once the last thief has entered the valley, press **Enter** again to call the next wave early. Any surviving thieves keep attacking. In multiplayer, everyone must agree to an early start.
 
@@ -41,13 +41,15 @@ Die ZIP-Dateien enthalten auch die Lizenztexte der Engine und der Erweiterungen.
 ## Die erste Welle
 
 1. **V** öffnet die Bauansicht. Die roten Pfeile zeigen, wo die Diebe langlaufen. Klicke unten auf die Kernmühle oder drücke **4**. Platziere mit Linksklick je eine Mühle auf beiden Seiten des Hohlwegs. Die erste Welle kommt unter der Brücke durch. Der Kreis zeigt die Reichweite.
-2. **2** wählen und die linke Taste zum Graben halten. Rechtsklick dreht die Schaufel um. Die Erde reicht für einen Wall neben dem Graben. Lasse am Ende eine Kurve offen. Ein roter Punkt zeigt, wo eingeschlossene Gegner nach dem Löffelklappern eine Bresche schlagen.
-3. Klicke in der Draufsicht auf **Starten** oder drücke **Enter**, um die Baupause zu beenden. Du kannst während einer Welle weiterbauen. Die Türme drehen sich zum Schuss oder holen aus. Ihre Geschosse wirken beim Einschlag. Ab der vierten Welle schützt der Schneebesen vor fliegenden Deckelseglern. Der Brausekessel kann eigene Fundamente zerstören.
+2. **2** wählen und die linke Taste zum Graben halten. Rechtsklick dreht die Schaufel um. Die Erde reicht für einen Wall neben dem Graben. Lasse am Ende eine Kurve offen. In der Draufsicht siehst du beim Graben und Aufschütten unten, wie lang der Weg zur Schüssel ist und wie er sich an dieser Stelle ändern würde. Ein roter Punkt zeigt, wo eingeschlossene Gegner nach dem Löffelklappern eine Bresche schlagen.
+3. Klicke in der Draufsicht auf **Starten** oder drücke **Enter**, um die Baupause zu beenden. Du kannst während einer Welle weiterbauen. Die Türme drehen sich zum Schuss oder holen aus. Ihre Geschosse wirken beim Einschlag. In der dritten Welle kommt der erste Deckelsegler, ab der vierten kommen mehrere. Gegen sie helfen Schneebesen und Bienenstock. Solange beide fehlen, bleibt oben eine Warnung stehen. Der Brausekessel kann eigene Fundamente zerstören.
 4. Zum See gehst du vom Startplatz mit dem Rücken zu Knödel in Richtung Kirschbäume. Die Wassermühle steht am Zufluss. Ein bis zum Wasserspiegel gegrabener Kanal kann den See mit einer Grube verbinden. Ein durchgehender Damm legt den Teil ohne Verbindung zur Quelle sofort trocken.
 
-### Wellen vorziehen
+### Wellen und Marken
 
-Solo kommen zuerst **15, 30, 45 und 60 Gegner**, danach pro Welle sechs mehr bis zum Finale mit 90. Größere Teams bekommen mehr Gegner. Beim Start siehst du kurz die Nummer und Größe der neuen Welle. Oben bleibt die Gesamtzahl der noch abzuwehrenden Diebe sichtbar.
+Solo kommen zuerst **15, 30, 45 und 60 Gegner**, danach pro Welle sechs mehr bis zum Finale mit 90. Größere Teams bekommen mehr Gegner. Ab Welle 5 halten Bodendiebe deutlich mehr aus. Ein langer Umweg an den Türmen vorbei hilft dann mehr als ein weiterer Turm. Beim Start siehst du kurz die Nummer und Größe der neuen Welle. Oben bleibt die Gesamtzahl der noch abzuwehrenden Diebe sichtbar.
+
+Vor jeder weiteren Welle bekommt jeder Spieler **30 Marken**. Weitere **25 Marken** je Welle kommen nach und nach dazu, während das Team die Diebe erwischt. Wer den letzten Treffer setzt, spielt keine Rolle.
 
 Sobald der letzte Dieb einer Welle erschienen ist, kannst du mit **Vorziehen** oder **Enter** die nächste rufen. Die übrigen Diebe greifen weiter an. **Auto** oder **T** überspringt nur die Baupausen, wenn alle Diebe besiegt sind. Ein zweiter Druck schaltet die Automatik wieder ab.
 
@@ -65,7 +67,7 @@ Ab Welle 6, 11, 16 und so weiter hat jeder Spieler die Wahl zwischen drei zufäl
 
 ### Schätze und Festladen
 
-Grabe mit **2** am glitzernden goldenen X. Jede Kiste bringt dem Finder einmalig **45 Festmarken**. Mit **G** öffnest du den Laden. Fahre für die Anprobe über einen Eintrag. Der Riesenlolli bremst Diebe, die Doppelaxt schleudert sie zurück. Beide ersetzen bei angelegter Waffe auf **1** den Pflücker. Gekaufte Dinge kannst du kostenlos ablegen und wieder anlegen. Ausrüstung und Boni gelten für die laufende Partie. Online läuft das Spiel beim Einkauf weiter.
+Im Tal sind acht Kisten vergraben. Grabe mit **2** am glitzernden goldenen X. Jede Kiste bringt dem Finder einmalig **30 Festmarken**. Mit **G** öffnest du den Laden. Fahre für die Anprobe über einen Eintrag. Der Riesenlolli bremst Diebe, die Doppelaxt schleudert sie zurück. Beide ersetzen bei angelegter Waffe auf **1** den Pflücker. Gekaufte Dinge kannst du kostenlos ablegen und wieder anlegen. Ausrüstung und Boni gelten für die laufende Partie. Online läuft das Spiel beim Einkauf weiter.
 
 ### Türme und Gegner
 
@@ -238,7 +240,7 @@ done
 ./scripts/godot --resolution 1920x1080 --disable-vsync --script ../tests/performance.gd
 ```
 
-`world_state.gd` rekonstruiert eine laufende Welle mit Tierbewegungen, teilzerstörten Gebäuden, fallenden Trümmern und geöffneten Höhlen. Der Test prüft auch die folgenden Änderungen nach der Übernahme eines KI-Platzes. `wildlife.gd` prüft die fünf Tierarten, die Ufergrenze, Treffer und die Rückkehr der Tiere. `gold_hare.gd` prüft Flucht und Belohnung. `terrain/ballistics.gd` prüft Flugbahnen über Land, Wasser und in Höhlen. `blood_drops.gd` prüft, wann und wo die Batzen schmelzen und ob die Menge bei gleichzeitigen Treffern erhalten bleibt. Die Spieltests prüfen unter anderem Gruben, Überhänge, Brückeneinsturz, Flutung und Abriss. `destruction.gd` vergleicht Öffnungen, fallende Teile und deren Endlage auf zwei versetzten Spielfeldern. `destruction_view.gd` nimmt dieselben Mechaniken in der laufenden 3D-Szene auf. `match.gd` spielt die neun Solowellen mit regulären Käufen, `party.gd` simuliert 16 Plätze einschließlich 15 Bots. `controls.gd` spielt drei Wellen mit Maus-, Trackpad- und Tastaturereignissen und wechselt zwischen automatischem und manuellem Start. `view.gd` prüft Eingaben und nimmt Szenen für die Sichtkontrolle auf. Die beiden Ergebnisbilder werden gezielt angesteuert. Alle [Netztests](tests/net/README.md#automatisierte-tests) laufen separat.
+`world_state.gd` rekonstruiert eine laufende Welle mit Tierbewegungen, teilzerstörten Gebäuden, fallenden Trümmern und geöffneten Höhlen. Der Test prüft auch die folgenden Änderungen nach der Übernahme eines KI-Platzes. `wildlife.gd` prüft die fünf Tierarten, die Ufergrenze, Treffer und die Rückkehr der Tiere. `gold_hare.gd` prüft Flucht und Belohnung. `terrain/ballistics.gd` prüft Flugbahnen über Land, Wasser und in Höhlen. `blood_drops.gd` prüft, wann und wo die Batzen schmelzen und ob die Menge bei gleichzeitigen Treffern erhalten bleibt. Die Spieltests prüfen unter anderem Gruben, Überhänge, Brückeneinsturz, Flutung und Abriss. `destruction.gd` vergleicht Öffnungen, fallende Teile und deren Endlage auf zwei versetzten Spielfeldern. `destruction_view.gd` nimmt dieselben Mechaniken in der laufenden 3D-Szene auf. `match.gd` spielt die neun Solowellen mit einem Ringgraben und regulären Käufen, `party.gd` simuliert 16 Plätze einschließlich 15 Bots. `controls.gd` spielt drei Wellen mit Maus-, Trackpad- und Tastaturereignissen und wechselt zwischen automatischem und manuellem Start. `view.gd` prüft Eingaben und nimmt Szenen für die Sichtkontrolle auf. Die beiden Ergebnisbilder werden gezielt angesteuert. Alle [Netztests](tests/net/README.md#automatisierte-tests) laufen separat.
 
 ### Lokale Tests und Messungen vom 12. bis 15. Dezember 2026
 

@@ -410,9 +410,21 @@ func run():
 	game._physics_process(1./60)
 	check(game.building and not p.ready,"manual build pause returns")
 	await process_frame
+	click(center(ui.tools[1]))
+	point(dir.unproject_position(a.ground(10,-8)))
+	dir.preview_time=0.
+	dir.update(0.)
+	ui.timer=0.
+	ui.update(0.)
+	var lane=a.routes.path(a.ground(a.ENTRY[2].x,a.ENTRY[2].y)).size()-1
+	check(dir.detours.size()==1 and dir.detours[0].x==lane and ui.help.text.contains(tr("Weg %s").get_slice("%s",0)) and ui.help.text.contains("%d m"%dir.detours[0].y),"digging shows the route length")
+	check(ui.status.visible and ui.status.text==tr("Keine Luftabwehr! Baue mit 6 einen Schneebesen"),"lasting warning before the first glider")
 	click(center(ui.tools[5]))
 	click(dir.unproject_position(a.ground(5,0)))
 	check(a.tower_at(a.ground(5,0))>=0,"buy a broom")
+	ui.timer=0.
+	ui.update(0.)
+	check(not ui.status.visible,"a broom ends the warning")
 	click(center(ui.automatic))
 	game._physics_process(1./60)
 	check(game.auto_wave and not game.building,"auto starts current wave")
@@ -454,7 +466,7 @@ func run():
 	click(center(ui.launch))
 	game._physics_process(1./60)
 	check(not game.building and a.wave==5 and a.waiting==66 and a.enemies.size()==60,"call wave five with wave four still present")
-	check(p.gold==gold+55 and not p.ready,"early start awards one build budget and consumes readiness")
+	check(p.gold==gold+a.ALLOWANCE and not p.ready,"early start awards one build budget and consumes readiness")
 	check(ui.wave_count.text==tr("%d Gegner")%66,"announce only the new enemies")
 	key(KEY_6)
 	click(center(ui.mode))

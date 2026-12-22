@@ -1,6 +1,6 @@
 extends RefCounted
 ## Only the public fields in this schema travel over discovery channels.
-const VERSION = "kirschtal-7"
+const VERSION = "kirschtal-8"
 const KIND = 34883
 const TTL = 90
 const MAX_TITLE = 32

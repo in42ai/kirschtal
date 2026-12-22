@@ -5,7 +5,7 @@ const TITLES=["Kirschkrone","Fuchsmütze","Ritterumhang","Bienenkostüm","Riesen
 const PRICE=[22,16,28,24,36,48]
 const PERKS=["Kernkraft","Feinschliff","Rückenwind","Festkasse","Obsternte","Stärkung"]
 const BENEFITS=["+4 Schaden pro Apfelkern","+20 % Turmschaden","+12 % Lauftempo","+80 Marken","+50 Marken je Welle","+100 Schüsselkapazität"]
-const LOOT=45
+const LOOT=30
 var arena
 var buried={}
 var markers={}
@@ -16,9 +16,9 @@ func _init(world):
 func setup():
 	var rng=RandomNumberGenerator.new()
 	rng.seed=arena.seed_value+74433
-	for i in 18:
+	for i in 8:
 		for attempt in 24:
-			var r=rng.randf_range(8.,18.) if i<4 else rng.randf_range(20.,72.)
+			var r=rng.randf_range(8.,18.) if i<2 else rng.randf_range(20.,72.)
 			var offset=Vector2.RIGHT.rotated(rng.randf()*TAU)*r
 			var at=arena.ground(offset.x,offset.y)
 			if not arena._clear(at,1.3) or at.y<-.3: continue
@@ -81,7 +81,7 @@ func uncover(id,index):
 		flight.tween_property(coin,"scale",Vector3.ONE*.001,.23)
 	var local=arena.roster.get(arena.multiplayer.get_unique_id())
 	if local and local.index==index:
-		arena.notice.emit(arena.multiplayer.get_unique_id(),"Schatz gefunden! +45 Marken")
+		arena.notice.emit(arena.multiplayer.get_unique_id(),arena.tr("Schatz gefunden! +%d Marken")%LOOT)
 		arena.sound.emit("glocke")
 
 func offers(p):

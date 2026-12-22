@@ -35,6 +35,7 @@ var last_path=[]
 var warnings=[]
 var foundation=false
 var break_in=false
+var detours=[]
 var submerged=false
 var deep:Environment
 var bubbles
@@ -387,9 +388,15 @@ func _paths():
 	for node in warnings: node.queue_free()
 	warnings.clear()
 	break_in=false
+	detours.clear()
 	for index in arena.gate_count():
 		var gate=arena.ENTRY[(arena.lane+index)%3]
-		var points=field.path(arena.ground(gate.x,gate.y))
+		var start=arena.ground(gate.x,gate.y)
+		var points=field.path(start)
+		# The route graph has metre-long steps. Compare only complete routes.
+		var current=arena.routes.path(start) if predict else points
+		if points[-1].length()<=1. and current[-1].length()<=1.:
+			detours.append(Vector2i(current.size()-1,points.size()-1))
 		if points[-1].length()>1.:
 			var spot=arena.ball(arena,points[-1]+Vector3.UP,.77,arena.CHERRY)
 			spot.material_override.no_depth_test=true

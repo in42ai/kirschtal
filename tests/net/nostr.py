@@ -16,7 +16,7 @@ from run import ROOT, WORK, stop, wait_for
 
 LISTING = 34883
 SIGNAL = 24883
-VERSION = "kirschtal-7"
+VERSION = "kirschtal-8"
 
 
 def event_id(event):
