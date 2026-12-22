@@ -1,5 +1,6 @@
 extends RefCounted
 ## Local ambience follows the same match clock on either side of the valley.
+const Waves=preload("res://waves.gd")
 const SHOWERS=188.
 const STRIKES=[115.,125.,138.]
 const LAMPS=[Vector2(3,-11),Vector2(-4,-15),Vector2(-9,-3),Vector2(-15,1),
@@ -65,9 +66,15 @@ func tick(dt:float):
 	storm=_period(t,103,148,8)
 	fog=_period(t,72,97,9)
 	rainbow=_period(t,47,65,4)+_period(t,146,166,6)
-	# Nine festival waves from noon to moonlight. Dawn returns in endless play.
+	# The sixth wave of each cycle brings its own storm, even after an early start.
+	if Waves.storm(arena.wave):
+		storm=1.
+		rain=1.
+		fog=0.
+		rainbow=0.
+		t=111.+fmod(arena.age,32.)
 	var wave=maxi(0,arena.wave-1)%10
-	var target=[0.,0.,0.,.26,.5,.75,1.,1.,1.,.52][wave]
+	var target=[0.,0.,0.,.26,.5,1.,1.,1.,1.,.52][wave]
 	# A spectator joining at night should see the moon from the first frame.
 	phase=target if last_sky<0. and not arena.is_host else move_toward(phase,target,dt*.061)
 	dusk=1.-absf(phase*2.-1.)

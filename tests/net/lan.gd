@@ -52,6 +52,9 @@ class Controls extends Node:
 			if inherited.bot or inherited.earth <= 0 or tower < 0 or loaded.props[tower].owner != me:
 				failed("Missing previous player's inventory or tower")
 				return
+			if loaded.props[tower].level != 3 or loaded.props[tower].kind != "bienenstock":
+				failed("Missing tower specialization after late join")
+				return
 			print("TERRAIN ", loaded.terrain.checksum())
 			# Wait out the previous bot's action cooldown before the new player digs.
 			await get_tree().create_timer(.6).timeout
@@ -85,6 +88,9 @@ class Controls extends Node:
 		if role == "dig":
 			game.sync.action(3, arena.ground(-6, -6))
 			while arena.tower_at(arena.ground(-6, -6)) < 0: await get_tree().physics_frame
+			for upgrade in [10, 14]:
+				await get_tree().create_timer(.3).timeout
+				game.sync.action(upgrade, arena.ground(-6, -6))
 			await get_tree().create_timer(.25).timeout
 			game.sync.action(1, arena.ground(8, 3))
 		while not arena.dirt_revision or not arena.roster.values().any(func(p): return p.earth > 0):
@@ -159,7 +165,18 @@ class Controls extends Node:
 			while not game.available_wave(arena): await get_tree().physics_frame
 		game.ready_for_wave()
 		while arena.wave == 1: await get_tree().physics_frame
-		if game.building or arena.wave != 2 or not arena.enemies.has(0):
+		if game.building or arena.wave != 2 or not arena.enemies.has(0) or arena.cleared != 0:
 			failed("Early launch lost the previous wave")
+			return
+		if multiplayer.is_server():
+			while witnesses.size() < count-1: await get_tree().process_frame
+			witnesses.clear()
+			for enemy in arena.enemies.values():
+				if enemy.wave == 1: arena._hit(enemy.uid, 1000, Vector3.ZERO)
+		else:
+			witnessed.rpc_id(1)
+		while arena.cleared == 0: await get_tree().physics_frame
+		if arena.cleared != 1 or arena.wave != 2:
+			failed("A guest missed the wave clear during an overlapping wave")
 			return
 		if not multiplayer.is_server(): witnessed.rpc_id(1)

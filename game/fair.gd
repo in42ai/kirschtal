@@ -1,10 +1,11 @@
 extends RefCounted
 ## Each round has its own shop, milestone choices and buried keepsakes.
-const ITEMS=["Krone","Fuchs","Umhang","Biene","Lutscher","Axt"]
-const TITLES=["Kirschkrone","Fuchsmütze","Ritterumhang","Bienenkostüm","Riesenlolli","Doppelaxt"]
-const PRICE=[22,16,28,24,36,48]
+const ITEMS=["Krone","Fuchs","Umhang","Biene","Minigun","Melone","Zitrone","Erdbeere"]
+const TITLES=["Kirschkrone","Fuchsmütze","Ritterumhang","Bienenkostüm","Apfel-Minigun","Wassermelonen-Schrotflinte","Zitronenkanone","Erdbeerwerfer"]
+const PRICE=[22,16,28,24,36,48,54,42]
 const PERKS=["Kernkraft","Feinschliff","Rückenwind","Festkasse","Obsternte","Stärkung"]
-const BENEFITS=["+4 Schaden pro Apfelkern","+20 % Turmschaden","+12 % Lauftempo","+80 Marken","+50 Marken je Welle","+100 Schüsselkapazität"]
+const HARVEST=10
+const BENEFITS=["+4 Schaden pro Kern","+20 % Turmschaden","+12 % Lauftempo","+80 Marken","+10 Marken je Welle (max. +20)","+100 Schüsselkapazität"]
 const LOOT=30
 var arena
 var buried={}
@@ -85,11 +86,12 @@ func uncover(id,index):
 		arena.sound.emit("glocke")
 
 func offers(p):
-	if p.next_bonus>=arena.wave: return []
+	if p.next_bonus>arena.cleared: return []
 	var rng=RandomNumberGenerator.new()
 	rng.seed=arena.seed_value+1009*p.next_bonus+31*p.index
 	var options=range(PERKS.size())
 	if p.perks[2]>=5: options.erase(2)
+	if p.perks[4]>=2: options.erase(4)
 	while options.size()>3: options.remove_at(rng.randi_range(0,options.size()-1))
 	return options
 
@@ -114,9 +116,14 @@ func bonus(p,item):
 		arena.bowl_limit+=100
 		arena.hp+=100
 
+static func category(item:int)->int:
+	# Two hats, two costumes and any number of guns share three equipment slots.
+	return mini(item/2,2)
+
 func equip(p,item):
 	if not (p.owned & (1<<item)):
 		p.owned|=1<<item
 		p.gold-=PRICE[item]
-	p.worn[item/2]=0 if p.worn[item/2]==item+1 else item+1
+	var slot=category(item)
+	p.worn[slot]=0 if p.worn[slot]==item+1 else item+1
 	if p.art: arena.Avatar.dress(p.art,p.worn,p.index)

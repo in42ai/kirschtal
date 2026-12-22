@@ -16,6 +16,8 @@ var _audits := {}
 var _repair := PackedByteArray()
 var _input_clock := 0.0
 var _triggering := false
+var _alt := false
+var _distance := 0.0
 var _press_number := 0
 var _aim := Vector3.ZERO
 var _input_number := 0
@@ -46,6 +48,8 @@ func clear() -> void:
 	_repair.clear()
 	_prediction.clear()
 	_triggering = false
+	_alt = false
+	_distance = 0.0
 	_press_number = 0
 	_aim = Vector3.ZERO
 	_input_number = 0
@@ -101,26 +105,30 @@ func input_move(move: Vector3, yaw: float, jump: bool) -> void:
 		_jump_number += 1
 	_input_clock += get_physics_process_delta_time()
 	var active: bool = p.trigger != Vector3.ZERO
+	var pressed: bool = active and (not _triggering or _alt != p.alt)
 	if active:
-		if not _triggering: _press_number += 1
+		if pressed: _press_number += 1
+		_alt = p.alt
+		_distance = p.aim_distance
 		_aim = p.trigger
-	if _input_clock >= INPUT_DT or active != _triggering:
+	if _input_clock >= INPUT_DT or pressed or active != _triggering:
 		_triggering = active
 		_input_clock = fmod(_input_clock, INPUT_DT)
 		_input_number += 1
 		_prediction[_input_number] = p.at
 		_prediction.erase(_input_number - 64)
-		_move.rpc_id(1, _input_number, move, yaw, _jump_number, p.slot, _aim, p.fill, _press_number, active)
+		_move.rpc_id(1, _input_number, move, yaw, _jump_number, p.slot, _aim, _distance, _alt, _press_number, active)
 
 
 @rpc("any_peer", "unreliable_ordered")
-func _move(number: int, move: Vector3, yaw: float, jump_number: int, slot: int, aim: Vector3, fill: bool, press: int, active: bool) -> void:
+func _move(number: int, move: Vector3, yaw: float, jump_number: int, slot: int, aim: Vector3, distance: float, alt: bool, press: int, active: bool) -> void:
 	if not multiplayer.is_server() or not move.is_finite() or not is_finite(yaw):
 		return
 	var id := multiplayer.get_remote_sender_id()
 	var a = _arena_for(id)
 	if not a:
 		return
+	if not is_finite(distance) or distance < 0: return
 	if slot < 0 or slot >= a.TOOLS.size() or not aim.is_finite() or aim.length_squared() > 1.01:
 		return
 	var p = a.roster[id]
@@ -131,7 +139,8 @@ func _move(number: int, move: Vector3, yaw: float, jump_number: int, slot: int, 
 	if press != p.get("press_number", 0):
 		p.press_number = press
 		p.tap = aim.normalized()
-	p.fill = fill
+	p.alt = alt
+	p.aim_distance = distance
 	p.move = Vector3(move.x, 0, move.z).limit_length()
 	p.move.y = clampf(move.y, -1.0, 1.0)
 	p.yaw = wrapf(yaw, -PI, PI)
@@ -275,11 +284,20 @@ func _pack(a) -> PackedByteArray:
 		out.put_u16(roundi(maxf(0, p.down) * 100))
 		out.put_u32(p.gold)
 		out.put_float(p.earth)
+		out.put_float(p.next_egg)
 		out.put_u32(p.get("ack", 0))
-		out.put_u8(p.slot | (16 if p.shooting else 0) | (32 if p.fill else 0) | (64 if p.impact else 0))
-		if p.shooting and p.slot == a.fruit.APPLE:
+		out.put_u8(p.slot | (16 if p.shooting else 0) | (32 if p.alt else 0) | (64 if p.impact else 0))
+		if p.shooting and p.slot == 0 and not p.alt:
 			out.put_u8(p.pulse)
 			_put_pos(out, p.trace)
+	# Only active towers need live counters. The final report includes retired ones.
+	var active = a.tower_results.keys().filter(func(uid): return a.props.has(uid))
+	out.put_u16(active.size())
+	for uid in active:
+		var record = a.tower_results[uid]
+		out.put_u32(uid)
+		out.put_u32(record.kills)
+		out.put_u32(roundi(record.damage))
 	out.put_u16(a.fruit.eggs.size())
 	for id in a.fruit.eggs:
 		out.put_u32(id)
@@ -345,6 +363,7 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 		p.down = buf.get_u16() * 0.01
 		p.gold = buf.get_u32()
 		p.earth = buf.get_float()
+		p.next_egg = buf.get_float()
 		var ack := buf.get_u32()
 		var flags := buf.get_u8()
 		var slot := flags & 15
@@ -359,13 +378,20 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 				_local._place_player(p, p.server_at)
 			p.at = p.server_at
 			p.slot = slot
-			p.fill = bool(flags & 32)
-		if p.shooting and slot == _local.fruit.APPLE:
+			p.alt = bool(flags & 32)
+		if p.shooting and slot == 0 and not (flags & 32):
 			var pulse := buf.get_u8()
 			p.trace = _get_pos(buf)
 			if p.pulse != pulse:
 				p.pulse = pulse
 				_local.fruit.spray(p)
+	for i in buf.get_u16():
+		var uid := buf.get_u32()
+		var kills := buf.get_u32()
+		var damage := buf.get_u32()
+		if _local.props.has(uid):
+			var tower = _local.props[uid]
+			_local.tower_results[uid] = {"kind":tower.kind,"base":tower.base,"branch":tower.branch,"kills":kills,"damage":damage}
 	for i in buf.get_u16():
 		var id := buf.get_u32()
 		var at := _get_pos(buf)

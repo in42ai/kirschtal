@@ -50,10 +50,14 @@ func run():
 	player.body.position=house.at+Vector3(0,0,7)
 	await advance(3)
 	var original=house.parts.size()
-	a.act(1,0,at)
+	for i in 4:
+		player.tap=(player.at+a.fruit.EYE).direction_to(at)
+		await advance(4)
 	check(house.parts[wall].hp==40 and house.parts.size()==original,"first chip")
 	await advance(24)
-	a.act(1,0,at)
+	for i in 4:
+		player.tap=(player.at+a.fruit.EYE).direction_to(at)
+		await advance(4)
 	check(not house.parts.has(wall) and house.parts.size()==original-1,"single wall loss")
 	check(copy.props[uid].parts.size()==original-1,"replica wall")
 	var wall_id=a.debris.moving.keys()[0]

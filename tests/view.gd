@@ -45,7 +45,7 @@ func run():
 	await key(KEY_V)
 	game.camera.distance=68
 	await capture("bauen")
-	await key(KEY_4)
+	await key(KEY_3)
 	await physics_frame
 	var at=game.mine.ground(-6,-6)
 	game.sync.action(game.camera.slot,at)
@@ -86,11 +86,12 @@ func run():
 	game._finish([[0,27]])
 	for i in 45: await physics_frame
 	await capture("niederlage")
-	game.replay()
-	game.start_wave(9)
-	var defeated=0
-	for number in range(1,10): defeated+=game.mine.wave_size(number)
-	game._finish([[600,defeated]])
+	game.leave()
+	game.local_party()
+	game.set_mode(true)
+	game.launch()
+	game.start_wave(10)
+	game._finish([[600,45],[0,30]])
 	for i in 45: await physics_frame
 	await capture("sieg")
 	game.leave()

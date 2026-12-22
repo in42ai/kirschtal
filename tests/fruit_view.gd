@@ -28,7 +28,7 @@ func check(ok,label):
 func mouse(down,button=MOUSE_BUTTON_LEFT):
 	var event=InputEventMouseButton.new()
 	event.pressed=down
-	event.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+	event.button_mask=(MOUSE_BUTTON_MASK_LEFT if button==MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT) if down else 0
 	event.button_index=button
 	event.position=root.get_visible_rect().size*.5
 	Input.parse_input_event(event)
@@ -58,7 +58,7 @@ func run():
 	cam=game.camera
 	a.blood=false
 	await frames(36)
-	await capture("apfel")
+	await capture("kirsche")
 	for i in 49:
 		cam.pitch=lerpf(-.16,-1.47,smoothstep(0.,48.,i))
 		await physics_frame
@@ -95,34 +95,37 @@ func run():
 		if nearest<0: break
 		look(a.enemies[nearest].at+Vector3.UP,.27)
 		await physics_frame
-		if i==16: await capture("wirbel")
+		if i==16: await capture("schuss")
 	mouse(false)
 	if not check(a.defeats==3,"continuous fire missed"): return
 	await frames(42)
-	cam.select(9)
 	look(a.ground(0,-11))
 	for i in 5: spawn((i-2)*1.12,-15.-absf(i-2)*.34)
 	await frames(78)
-	mouse(true)
+	mouse(true,MOUSE_BUTTON_RIGHT)
 	await frames(4)
-	mouse(false)
-	await frames(9)
-	await capture("rollen")
-	await frames(16)
+	mouse(false,MOUSE_BUTTON_RIGHT)
+	await frames(22)
+	await capture("flug")
+	await frames(29)
 	await capture("eigelb")
 	await frames(66)
 	if not check(a.defeats>=6 and a.fruit.eggs.is_empty() and a.dirt_revision>0,"egg did not hit group"): return
 	# Local visual setting only. Leave the user's saved preference unchanged.
 	a.blood=true
 	game.ui.note("Blutmodus an")
-	cam.select(8)
-	for i in 6: spawn((i%3-1)*1.1,-13.-(i/3)*1.32)
+	# Land beside the column. A direct hit on a head bursts in mid-air.
+	for i in 6: spawn(1.45+(i%3)*.65,-13.-(i/3)*1.32)
 	await frames(42)
-	cam.select(9)
-	mouse(true)
+	look(a.ground(-1.1,-10))
+	mouse(true,MOUSE_BUTTON_RIGHT)
 	await frames(4)
-	mouse(false)
-	await frames(37)
+	mouse(false,MOUSE_BUTTON_RIGHT)
+	for i in 120:
+		if a.fruit.eggs.is_empty(): break
+		await physics_frame
+	if not check(a.fruit.eggs.is_empty(),"egg did not explode on impact"): return
+	await frames(9)
 	await capture("treffer")
 	var crater_hits=0
 	for batch in a.pools.drops.pending.values():
@@ -146,5 +149,26 @@ func run():
 		if i==115: await capture("lache")
 	a.blood=false
 	if not check(a.pools==null,"disable liquid"): return
+	# A quick map click must survive the mouse release before the next tick.
+	game.ui.show()
+	cam.show()
+	cam.current=true
+	cam.toggle()
+	await frames(5)
+	var spot=a.ground(8.,-6.)
+	var cursor=cam.unproject_position(a.to_global(spot))
+	var launched=a.fruit.serial
+	for down in [true,false]:
+		var event=InputEventMouseButton.new()
+		event.button_index=MOUSE_BUTTON_RIGHT
+		event.position=cursor
+		event.global_position=cursor
+		event.pressed=down
+		root.push_input(event,true)
+	await frames(20)
+	if not check(a.fruit.serial==launched+1 and p.slot==0,"right click on map"): return
+	await capture("wurf")
+	await frames(55)
+	if not check(a.ground(spot.x,spot.z).y<spot.y-.45,"egg missed map cursor"): return
 	print("FRUIT_VIEW_OK ",a.defeats)
 	game.close_game()

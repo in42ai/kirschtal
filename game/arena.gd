@@ -7,14 +7,13 @@ signal shot(a:Vector3,b:Vector3,color:Color)
 
 const Avatar=preload("res://avatar.gd")
 const Thieves=preload("res://thieves.gd")
+const Waves=preload("res://waves.gd")
 const TowerArt=preload("res://tower_art.gd")
 const NAMES=["Zimt","Pflaume","Keks","Mohn","Brezel","Waffel","Pistazie","Honig",
 	"Kakao","Nuss","Vanille","Karamell","Mandel","Nougat","Milchreis","Zitrone"]
 const THIEVES = ["laeufer","sieb","segler","sahne","tante","maulwurf","holzfaeller","schleim","tropf","ballon","riese"]
 const LIFE = [48,100,52,80,1700,56,95,58,14,53,790]
 const SPEED = [2.05,1.35,1.9,1.5,.9,1.78,1.43,1.65,2.28,1.58,.88]
-const ATTACK = [18,9,24,49,32,28,12,34,11,14]
-const DELAY = [.54,1.25,.68,3.8,.9,2.4,2.9,1.75,2.3,1.95]
 const SHOT_SPEED = [32.,18.,28.,17.,13.,26.,21.,37.,24.,16.]
 const SHOT_ARC = [.07,.26,.12,.32,.115,.045,.18,.04,.05,.33]
 const DIG = 1.65
@@ -24,10 +23,10 @@ const START_HP = 600
 # Tokens for each player: before every wave, and spread over the thieves in it.
 const ALLOWANCE = 30
 const BOUNTY = 25
-const FIRST_GLIDER = 3
+const FIRST_GLIDER = Waves.FIRST_GLIDER
 const BEDROCK_Y = -10.0 # Bottom sample of the voxel field.
 
-var endless=false
+var cleared=0
 var guard=preload("res://guard.gd").new(self)
 var fair=preload("res://fair.gd").new(self)
 var total_damage=0.
@@ -114,10 +113,13 @@ func _add_player(id,bot,index,spot):
 		body.add_child(art)
 	roster[id]={"index":index,"body":body,"art":art,"nickname":NAMES[index],"at":spot,"home":spot,"move":Vector3.ZERO,
 		"bot":bot,"yaw":0.,"jump":false,"hp":100,"down":0.,"gold":140,"earth":0.,
-		"owned":0,"worn":Vector3i.ZERO,"next_bonus":5*(1+maxi(0,wave-1)/5),"perks":[0,0,0,0,0,0],
-		"slot":0 if bot else fruit.APPLE,"shooting":false,"until":0.,"trigger":Vector3.ZERO,"tap":Vector3.ZERO,
-		"fill":false,"impact":false,"pulse":0,"trace":Vector3.ZERO,"next_seed":0.,"next_edit":0.,"next_egg":0.,"next_hint":0.,
+		"owned":0,"worn":Vector3i.ZERO,"next_bonus":5*(1+cleared/5),"perks":[0,0,0,0,0,0],
+		"stats":_personal_stats(),"slot":0,"shooting":false,"until":0.,"trigger":Vector3.ZERO,"tap":Vector3.ZERO,
+		"alt":false,"aim_distance":0.,"impact":false,"pulse":0,"trace":Vector3.ZERO,"next_seed":0.,"next_edit":0.,"next_egg":0.,
 		"cool":0.,"mark":0.,"server_at":spot,"last":0.,"ready":false}
+
+func _personal_stats():
+	return {"joined":age,"kills":0,"damage":0.,"dug":0.,"tower":"","tower_damage":0.}
 
 func _place_player(p,at:Vector3):
 	p.at=at
@@ -132,15 +134,22 @@ func _handover(old_id,id,at):
 	roster.erase(old_id)
 	roster[id]=p
 	p.bot=false
+	p.stats=_personal_stats()
 	p.ready=false
 	_place_player(p,at)
 	p.move=Vector3.ZERO
-	p.slot=fruit.APPLE
+	p.slot=0
+	p.alt=false
+	p.tap=Vector3.ZERO
+	p.trigger=Vector3.ZERO
 	p.last=age
 	for key in ["press_number","jump_number","ack"]: p.erase(key)
 	if show_visuals: p.art.get_node("Name").text=p.nickname
-	for prop in props.values():
-		if prop.owner==old_id: prop.owner=id
+	for uid in props:
+		if props[uid].owner==old_id:
+			props[uid].owner=id
+			if tower_results.has(uid):
+				tower_results[uid].inherited=tower_results[uid].damage
 
 func announce(data):
 	# Terrain edits may immediately cause another event. Send the cause first.
@@ -161,6 +170,7 @@ func apply_event(data):
 			p.trigger=Vector3.ZERO
 			p.tap=Vector3.ZERO
 			p.slot=0
+			p.alt=false
 			if show_visuals: p.art.get_node("Name").text=p.nickname+tr(" · KI")
 		"chip":
 			var p=props[data[1]]
@@ -214,11 +224,16 @@ func apply_event(data):
 			if local_side: sound.emit("krach")
 		"boost":
 			var p=props[data[1]]
-			p.level=2
-			p.maxhp+=120
+			Towers.advance(p,data[2] if p.level==2 else 0)
+			TowerArt.evolve(self,p)
+			if tower_results.has(data[1]):
+				var record=tower_results[data[1]]
+				record.kind=p.kind
+				record.branch=p.branch
+			if local_side: sound.emit("bau")
+		"repair_tower":
+			var p=props[data[1]]
 			p.hp=p.maxhp
-			p.art.scale=Vector3.ONE*1.16
-			if show_visuals: ball(p.art,Vector3(0,3.2,0),.21,HONEY)
 			if local_side: sound.emit("bau")
 		"shoot":
 			var tower=props[data[1]]
@@ -228,7 +243,7 @@ func apply_event(data):
 			var distance=origin.distance_to(aim+Vector3.UP)
 			projectiles.append({"tower":data[1],"kind":kind,"target":data[2],"aim":aim,"origin":origin,
 				"launch":data[4]+TowerArt.WINDUP,"duration":maxf(.19,distance/SHOT_SPEED[kind]),
-				"arc":distance*SHOT_ARC[kind],"damage":ATTACK[kind]*(1.55 if tower.level==2 else 1.)})
+				"arc":distance*SHOT_ARC[kind],"damage":Towers.damage(tower),"level":tower.level})
 			if show_visuals: TowerArt.fire(tower,aim)
 		"coating":
 			enemies[data[1]].coating[data[2]]=data[3]
@@ -236,10 +251,12 @@ func apply_event(data):
 			var node=Thieves.new() if show_visuals else Node3D.new()
 			add_child(node)
 			var kind=data[2]
+			var role=data[6] if data.size()>6 else Thieves.ORDINARY
 			node.position=data[3]
-			if show_visuals: node.setup(model(THIEVES[kind]),kind,data[1])
+			if show_visuals: node.setup(model(THIEVES[kind]),kind,data[1],role)
 			enemies[data[1]]={"node":node,"at":data[3],"kind":kind,"hp":data[4],"full":data[4],
-				"uid":data[1],"flight":Vector3.ZERO,"landing":0.,"stage":0,"timber":false,"lost":false,"coating":{},
+				"wave":data[5] if data.size()>5 else wave,"role":role,
+				"uid":data[1],"bounty":bounty,"flight":Vector3.ZERO,"landing":0.,"stage":0,"timber":false,"lost":false,"coating":{},
 				"slow":0.,"anger":0.,"cool":0.,"skill":6.,"rush":0.,"yaw":0.,"target":Vector3.ZERO}
 		"launch":
 			var e=enemies[data[1]]
@@ -268,7 +285,7 @@ func apply_event(data):
 			raiders.decks.remove_at(data[1])
 			log_bridges.remove_at(data[1])
 			raiders.rebuild()
-		"egg": fruit.spawn(data[1],data[2],data[3])
+		"egg": fruit.spawn(data[1],data[2],data[3],data[4])
 		"splat": fruit.splat(data[1],data[2])
 		"roam": wildlife.follow(data[1],data[2])
 		"hunt":
@@ -312,7 +329,7 @@ func apply_event(data):
 			if show_visuals:
 				ball(root,Vector3.ZERO,.76,Color("9b502c"))
 				ball(root,Vector3(.49,0,0),.29,Color("df9658"))
-			pit={"body":root,"start":start,"end":data[1]+Vector3.UP*.76,
+			pit={"body":root,"start":start,"owner":data[2] if data.size()>2 else 0,"end":data[1]+Vector3.UP*.76,
 				"velocity":Vector3(data[1].x,0,data[1].z).normalized()*6,"time":0.,"at":start,"hit":{}}
 		"stop":
 			if pit!=null: pit.body.queue_free()
@@ -385,11 +402,9 @@ func prepare(number):
 	if is_host and number>1:
 		for id in roster:
 			var p=roster[id]
-			p.gold+=ALLOWANCE+50*p.perks[4]
-			if p.bot and number>p.next_bonus: fair.choose(id,fair.offers(p)[0],p.next_bonus)
+			p.gold+=ALLOWANCE+fair.HARVEST*p.perks[4]
 
 func wave_size(number):
-	# After the first air raid the mixed waves also gain healers and more entrances.
 	var base=15*mini(number,4)+6*maxi(0,number-4)
 	return base+ceili((roster.size()-1)*(2.1+number*.48))
 
@@ -404,31 +419,25 @@ func gate_count():
 func _spawn():
 	var gate=ENTRY[(lane+sent%gate_count())%3]
 	var pos=ground(gate.x,gate.y)
-	var kind=0
-	if sent%4==2 and wave>=2: kind=1
-	# A lone scout, then a few gliders, before they come in numbers.
-	if sent==16 if wave==FIRST_GLIDER else (wave>FIRST_GLIDER and sent%(10 if wave==4 else 6)==4): kind=2
-	if sent%8==5 and wave>=5: kind=3
-	if wave>=2 and sent%13==7: kind=Thieves.SLIME
-	if wave>=3 and sent%19==9: kind=Thieves.MOLE
-	if wave>=3 and sent%23==11: kind=Thieves.LOGGER
-	if wave>=4 and sent%17==12: kind=Thieves.BALLOON
-	if wave%5==0 and sent==4: kind=Thieves.KING
-	if wave==9 and not endless and sent==4: kind=Thieves.BOSS
+	var kind=Waves.kind(wave,sent)
+	var role=Waves.role(wave,sent,kind)
 	if airborne(kind): pos.y+=4
-	announce(["arrive",next_thief,kind,pos,_life(kind)])
+	announce(["arrive",next_thief,kind,pos,_life(kind,role),wave,role])
 	next_thief+=1
 	waiting-=1
 	sent+=1
 
-func _life(kind):
+func _life(kind,role=Thieves.ORDINARY):
 	var growth=.13*(wave-1)
-	# Late columns on foot outlast the towers unless a detour keeps them in range.
-	if not airborne(kind): growth+=.4*maxi(0,wave-4)
-	return roundi(LIFE[kind]*(1.+growth)*(1.+(roster.size()-1)*.095))
+	var late=maxi(0,wave-4)
+	if not airborne(kind): growth+=.16*late
+	var team=1.+(roster.size()-1)*(.095+.012*mini(8,late))
+	var armor=1.
+	if role==Thieves.ARMORED: armor=1.3 if big_enemy(kind) else 1.55
+	return roundi(LIFE[kind]*(1.+growth)*team*armor)
 
 func unguarded_sky():
-	return wave>=FIRST_GLIDER and not props.values().any(func(p): return p.tower in [2,4])
+	return wave>=FIRST_GLIDER and not props.values().any(func(p): return Towers.hits_air(p))
 
 func swimming(at:Vector3):
 	return at.y<Water.LEVEL-.68 and terrain.voxels.in_water(at.x,at.z)
@@ -522,10 +531,12 @@ func sculpt(p,at,radius,add):
 	if amount>0:
 		announce(["earth",at,radius,add])
 		p.earth=maxf(0,p.earth+(-amount if add else amount))
-		if not add: fair.excavate(p,at,radius)
+		if not add:
+			p.stats.dug+=amount
+			fair.excavate(p,at,radius)
 
 func act(id,slot,at):
-	if not roster.has(id) or not at.is_finite() or slot<0 or slot>TOWER_ACTIONS[-1]: return
+	if not roster.has(id) or not at.is_finite() or slot<1 or slot>15: return
 	var p=roster[id]
 	if p.down>0 or p.cool>0: return
 	p.cool=.16
@@ -535,7 +546,7 @@ func act(id,slot,at):
 		if reason:
 			notice.emit(id,reason)
 			return
-	if (slot<=7 and p.slot==slot) or (tower>=0 and p.slot==TOWER_SLOTS[tower]): p.until=age+.10
+	if slot<=7 and p.slot==slot: p.until=age+.10
 	if slot==12:
 		caves.brace(id,at)
 	elif slot==1 or slot==2:
@@ -546,7 +557,7 @@ func act(id,slot,at):
 		p.gold-=COST[tower]
 		announce(["put",TOWERS[tower],at,id,next_uid])
 	elif slot==7:
-		if at.length()>2.: announce(["roll",at])
+		if at.length()>2.: announce(["roll",at,id])
 	elif slot==8:
 		if p.mark>0 or at.length()>Terrain.HALF_SIZE*1.5: return
 		p.mark=1.2
@@ -561,50 +572,34 @@ func act(id,slot,at):
 			p.gold-=20
 			hp=mini(bowl_limit,hp+80)
 		else: notice.emit(id,"Nah am Napf für 20 Marken reparieren")
-	elif slot==10 or slot==11:
-		if at.distance_to(p.at)>45: return
+	else:
 		var uid=tower_at(at)
 		if uid<0: return
 		var obj=props[uid]
+		if obj.at.distance_to(p.at)>45.:
+			notice.emit(id,"Zu weit entfernt")
+			return
 		if obj.owner!=id:
 			notice.emit(id,"Gehört einem Mitspieler")
 			return
-		var price=COST[obj.tower]
 		if slot==11:
-			p.gold+=floori(price*.6*obj.level)
+			p.gold+=Towers.refund(obj)
 			announce(["erase",uid])
-		elif obj.level==1 and p.gold>=price:
-			p.gold-=price
-			announce(["boost",uid])
-		else: notice.emit(id,"Schon verbessert oder zu wenige Marken")
-	else:
-		p.cool=.36
-		if at.distance_to(p.at)>20.: return
-		for uid in enemies.keys():
-			var e=enemies[uid]
-			if (e.at+Vector3.UP).distance_to(at)<2.05:
-				if p.worn.z==6: launch(uid,p.at,6.)
-				_hit(uid,68 if p.worn.z==6 else (60 if p.worn.z==5 else 40),p.at)
-				if p.worn.z==5 and enemies.has(uid): e.slow=1.6
-				flash(p.at+Vector3.UP*1.2,at,HONEY)
-				return
-		var target=-1
-		var best=.4
-		for uid in props:
-			var obj=props[uid]
-			if obj.tower>=0 and obj.owner!=id: continue
-			var d=(obj.at+Vector3.UP*obj.extent.y-at).abs()-obj.extent
-			var distance=maxf(d.x,maxf(d.y,d.z))
-			if obj.has("parts"):
-				if distance>5.: continue
-				var point=obj.body.transform.affine_inverse()*at
-				var key=Structure.nearest(obj,at)
-				var bounds=obj.parts[key].form.bounds
-				distance=point.distance_to(point.clamp(bounds.position,bounds.end))
-			if distance<best:
-				best=distance
-				target=uid
-		if target>=0: _damage(target,40,at)
+			return
+		var price=Towers.upgrade_cost(obj)
+		var branch=0
+		if slot==15:
+			price=Towers.repair_cost(obj)
+		elif obj.level==2:
+			if slot not in [13,14]: return
+			branch=slot-12
+		elif slot!=10: return
+		if price<=0: return
+		if p.gold<price:
+			notice.emit(id,"Zu wenige Festmarken")
+			return
+		p.gold-=price
+		announce(["repair_tower",uid] if slot==15 else ["boost",uid,branch])
 
 func _break_parts(uid,gone,at):
 	var p=props[uid]
@@ -657,28 +652,40 @@ func _damage(uid,amount,at,radius=0.):
 	debris.disturb(p.at,p.extent.length()+1.)
 	if top!=null: caves.inspect(top,3.)
 
-func _hit(uid,amount,source,tower_id=-1):
+func _hit(uid,amount,source,tower_id=-1,shooter=null):
 	var e=enemies[uid]
 	var dir=Vector3(sin(e.yaw),0,cos(e.yaw))
 	if e.kind==1 and dir.dot(e.at.direction_to(source))>.3: amount*=.28
+	if e.role==Thieves.ARMORED and tower_id>=0: amount*=.48
 	if props.has(tower_id):
 		var tower=props[tower_id]
 		if roster.has(tower.owner): amount*=1.+.2*roster[tower.owner].perks[1]
 		if not tower_results.has(tower_id):
-			tower_results[tower_id]={"kind":tower.kind,"kills":0,"damage":0.}
+			tower_results[tower_id]={"kind":tower.kind,"base":tower.base,"branch":tower.branch,"kills":0,"damage":0.}
 		tower_results[tower_id].damage+=minf(e.hp,amount)
 		if amount>=e.hp: tower_results[tower_id].kills+=1
+		shooter=roster.get(tower.owner)
+		if shooter:
+			var record=tower_results[tower_id]
+			var personal=record.damage-record.get("inherited",0.)
+			if personal>shooter.stats.tower_damage:
+				shooter.stats.tower_damage=personal
+				shooter.stats.tower=Towers.name_of(tower)
+	if shooter:
+		shooter.stats.damage+=minf(e.hp,amount)
+		if amount>=e.hp and e.kind!=Thieves.SMALL: shooter.stats.kills+=1
 	total_damage+=minf(e.hp,amount)
 	e.hp-=amount
 	if e.hp>0: scatter_gear(uid,source)
 	else:
 		if guard.phase==guard.WATCH: guard.rage=minf(100.,guard.rage+3.)
-		if e.kind!=Thieves.SMALL: _reward()
+		if e.kind!=Thieves.SMALL: _reward(e.bounty)
 		announce(["defeat",uid])
 
 # The whole team earns the same, whoever lands the last hit.
-func _reward():
-	purse+=bounty
+func _reward(share):
+	# A thief can outlive its wave when the next one is called early.
+	purse+=share
 	var coins=floori(purse+.0001)
 	purse-=coins
 	for p in roster.values(): p.gold+=coins
@@ -709,19 +716,26 @@ func _fire(dt):
 		if t<0: continue
 		tower.cool-=dt
 		if tower.cool>0: continue
-		var best=REACH[t]*REACH[t]
+		var radius=Towers.reach(tower)
+		var best=radius*radius
 		var target=-1
+		var focus_air=false
+		var air_defence=Towers.hits_air(tower)
 		for uid in enemies:
 			var e=enemies[uid]
-			if t!=4 and (t==2)!=airborne(e.kind): continue
+			var flying=airborne(e.kind)
+			if flying and not air_defence: continue
+			if not flying and (t==2 or focus_air): continue
 			var d=tower.at.distance_squared_to(e.at)
-			if d<=best:
+			if d>radius*radius: continue
+			if d<=best or (flying and not focus_air):
 				best=d
 				target=uid
+				focus_air=flying
 		if target<0:
 			tower.cool=.13
 			continue
-		tower.cool=DELAY[t]*(.76 if tower.level==2 else 1.)
+		tower.cool=Towers.delay(tower)
 		announce(["shoot",key,target,enemies[target].at,age])
 		wildlife.scare(tower.at,tower.at,8.)
 
@@ -751,12 +765,18 @@ func _fly_projectiles():
 func _impact(s):
 	wildlife.scare(s.aim,s.aim,9. if s.kind==3 else 5.)
 	if s.kind==3: _crater(s.aim,2.25)
-	var direct=s.kind in [0,4,5,7]
-	for uid in [s.target] if direct else enemies.keys():
+	# Capture the tier at launch so upgrading or selling mid-flight cannot change it.
+	var extra=maxi(0,s.level-3)
+	var radius=4.
+	if s.kind==3: radius+=extra
+	elif s.kind in [4,5]: radius=0. if extra==0 else 1.+extra
+	elif s.kind in [0,7]: radius=0.
+	for uid in [s.target] if radius==0. else enemies.keys():
 		if not enemies.has(uid): continue
 		var e=enemies[uid]
-		if not direct:
-			if (s.kind==2)!=airborne(e.kind) or e.at.distance_squared_to(s.aim)>16: continue
+		if radius>0.:
+			if s.kind not in [4,8] and (s.kind==2)!=airborne(e.kind): continue
+			if e.at.distance_squared_to(s.aim)>radius*radius: continue
 		match s.kind:
 			1: e.slow=2.4
 			3: launch(uid,s.aim,5.7)
@@ -765,13 +785,13 @@ func _impact(s):
 				# Refresh the embers without restarting the half-second damage clock.
 				var pulse=e.scorch.next if e.coating.has(6) else age+.5
 				e.scorch={"next":pulse,"amount":s.damage*.5,"tower":s.tower,"origin":s.origin}
-				announce(["coating",uid,6,age+3.])
-			7: launch(uid,s.origin,10.)
+				announce(["coating",uid,6,age+3.+extra])
+			7: _repel(e,s.origin,10.+extra*1.25)
 			8:
 				# A broad gust sends the whole group in the same direction.
-				launch(uid,e.at+s.origin-s.aim,7.2)
+				_repel(e,e.at+s.origin-s.aim,7.2+extra)
 			9:
-				announce(["coating",uid,9,age+(.48 if big_enemy(e.kind) else 1.06)])
+				announce(["coating",uid,9,age+(.48 if big_enemy(e.kind) else 1.06)+extra*.19])
 				launch(uid,e.at-Vector3(sin(e.yaw),0,cos(e.yaw)),3.8)
 		_hit(uid,s.damage,s.origin,s.tower)
 
@@ -826,6 +846,18 @@ func _walk_floor(at):
 			floor_y=maxf(floor_y,line.y)
 	return floor_y
 
+# A metre-wide route cell can straddle the lip of a tunnel. If the centre
+# of a step misses the lip, the other foot can still stand on the route.
+# Otherwise the same corner drops the column back into the tunnel forever.
+func _footing(at,step_y):
+	var y=_walk_floor(at)
+	if not is_finite(y) or (absf(y-step_y)<.35 and absf(y-at.y)<.35): return y
+	var support=_walk_floor(Vector3(roundf(at.x),step_y,roundf(at.z)))
+	# One route step rises at most .88m, plus .45m for the half-cell approach.
+	if absf(support-step_y)<=.88 and absf(support-at.y)<=1.33 and absf(support-y)>.45:
+		return support
+	return y
+
 func place_logs(start:Vector3,end:Vector3):
 	log_bridges.append([start,end])
 	var deck=StaticBody3D.new()
@@ -853,8 +885,15 @@ func big_enemy(kind:int):
 
 func scatter_gear(uid:int,source:Vector3):
 	var e=enemies[uid]
-	if e.lost or e.kind not in [0,1,3,6] or e.hp>e.full*.55 or uid%4==0: return
+	if e.lost or e.role!=Thieves.ORDINARY or e.kind not in [0,1,3,6] or e.hp>e.full*.55 or uid%4==0: return
 	announce(["scatter",uid,source])
+
+# A glove can throw a thief more than twelve metres out of range. On
+# returning it braces for a short hop instead of repeating the same trip.
+func _repel(e,origin,power):
+	if e.landing>0. and age<e.landing+12.: power*=.12
+	elif e.kind==Thieves.SHIELD or e.role==Thieves.ARMORED: power*=.58
+	launch(e.uid,origin,power)
 
 func launch(uid:int,origin:Vector3,power:float):
 	if not is_host or not enemies.has(uid): return
@@ -923,13 +962,18 @@ func _march(e,dt):
 	e.cool-=dt
 	e.skill-=dt
 	var speed=SPEED[e.kind]*(.45 if e.slow>0 else 1.)
+	speed*=1.+minf(.42,.012*maxi(0,e.wave-4))
+	if e.role==Thieves.SPRINTER: speed*=1.7
+	if e.role==Thieves.PAVER: raiders.fill_trench(e)
 	if e.kind==Thieves.MOLE and raiders.burrow(e): return
 	if e.kind==Thieves.LOGGER and raiders.harvest(e,speed,dt): return
-	if e.kind==Thieves.BALLOON or e.kind==Thieves.KING:
+	if e.kind==Thieves.BALLOON or e.kind==Thieves.KING or e.role==Thieves.HUNTER:
 		raiders.barrage(e)
 		if e.kind==Thieves.KING: speed*=1.+e.stage*.25
+	var step:Vector4
 	if not airborne(e.kind):
-		var y=_walk_floor(at)
+		step=routes.step(at)
+		var y=_footing(at,step.y)
 		if is_finite(y) and at.y>y+.45:
 			e.at.y=move_toward(at.y,y,dt*11.)
 			return
@@ -976,7 +1020,6 @@ func _march(e,dt):
 		at=at.move_toward(dest,dt*speed)
 		at.y=terrain.height_at(at.x,at.z)+4
 	else:
-		var step=routes.step(at)
 		dest=Vector3(step.x,step.y,step.z)
 		var flat=Vector3(dest.x,at.y,dest.z)
 		if step.w!=0:
@@ -987,7 +1030,7 @@ func _march(e,dt):
 				_breach(e,step,dt)
 				return
 		var next=at.move_toward(flat,dt*speed)
-		var y=_walk_floor(next)
+		var y=_footing(next,step.y)
 		# A narrow pocket between metre-spaced route samples may end at a
 		# solid wall below the planned path. Open it at the actual contact.
 		if not is_finite(y):
@@ -1024,7 +1067,7 @@ func _roll(dt):
 		for id in enemies.keys():
 			if not pit.hit.has(id) and enemies[id].at.distance_to(a)<2:
 				pit.hit[id]=true
-				_hit(id,200,a)
+				_hit(id,200,a,-1,roster.get(pit.owner))
 
 func _on_route(spot):
 	# A tower must leave the entire current route clear, including the walkers' radius.
@@ -1048,13 +1091,25 @@ func _helper(id):
 	for enemy in enemies.values():
 		if enemy.at.distance_to(p.at)<14:
 			p.yaw=atan2(p.at.x-enemy.at.x,p.at.z-enemy.at.z)
-			act(id,0,enemy.at+Vector3.UP)
+			p.slot=0
+			p.alt=false
+			p.tap=(p.at+fruit.EYE).direction_to(enemy.at+Vector3.UP)
 			return
-	for obj in props.values():
-		if obj.owner==id and obj.level==1 and p.gold>=COST[obj.tower]:
-			act(id,10,obj.at)
-			return
+	# Cover the scout before investing in branching upgrades.
 	var slot=3+((wave+absi(id))%4 if wave>=FIRST_GLIDER else absi(id)%2)
+	var owned=[]
+	for obj in props.values():
+		if obj.tower>=0 and obj.owner==id: owned.append(obj)
+	var air_raid=Waves.air_raid(wave) or Waves.air_raid(wave+1)
+	if unguarded_sky() or (air_raid and not owned.any(func(t): return Towers.hits_air(t))):
+		slot=5
+	else:
+		for obj in owned:
+			if obj.level>=5 or (obj.level>1 and owned.size()<2): continue
+			if p.gold<Towers.upgrade_cost(obj) or p.at.distance_to(obj.at)>45.: continue
+			var branch=13+(absi(id)+obj.base)%2
+			act(id,branch if obj.level==2 else 10,obj.at)
+			return
 	if p.gold<COST[slot-3]: return
 	for j in 10:
 		var offset=Vector3(0,0,-random.randf_range(6,15)).rotated(Vector3.UP,random.randf_range(-1.85,.35))
@@ -1107,7 +1162,7 @@ func tick(dt):
 		time_to_spawn-=dt
 		if time_to_spawn<=0 and enemies.size()<150:
 			_spawn()
-			time_to_spawn=clampf(65./(waiting+sent),.38,3.4)
+			time_to_spawn=Waves.interval(wave,waiting+sent)
 	for uid in enemies.keys():
 		if enemies.has(uid) and _tower_effects(uid,dt): _march(enemies[uid],dt)
 	if wave>0: guard.tick(dt)

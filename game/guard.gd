@@ -11,6 +11,8 @@ var phase=WATCH
 var rage=0.
 var ends=0.
 var bark_at=-20.
+var cheer_at=-20.
+var rest_y=0.
 var next_hit={}
 var runner
 var head
@@ -77,6 +79,7 @@ func _move(goal,dt):
 
 func _setup():
 	body=arena.knoedel.get_node("Hund")
+	rest_y=body.position.y
 	head=body.get_node("Kopf")
 	runner=arena.model("laufhund")
 	arena.add_child(runner)
@@ -93,18 +96,21 @@ func render(dt):
 	runner.visible=active
 	body.visible=not active
 	var bark=1.-smoothstep(.06,.41,t-bark_at)
+	# Two happy hops are purely cosmetic, even mid-charge or mid-nap.
+	var cheer=clampf((t-cheer_at)/1.44,0.,1.)
+	var hop=sin(cheer*TAU)**2
 	if active:
 		var leap=sin(t*16.)
-		runner.position=runner.position.lerp(at+Vector3.UP*(.20*absf(leap)+.42*bark),minf(1.,dt*24.))
+		runner.position=runner.position.lerp(at+Vector3.UP*(.20*absf(leap)+.42*bark+.32*hop),minf(1.,dt*24.))
 		runner.rotation.y=lerp_angle(runner.rotation.y,yaw,minf(1.,dt*16.))
 		var trunk=runner.get_node("Rumpf")
 		trunk.rotation.x=leap*.13
-		trunk.get_node("Schwanz").rotation.y=.83*sin(t*25.)
+		trunk.get_node("Schwanz").rotation.y=(.83+.39*hop)*sin(t*25.)
 		for side in ["L","R"]:
 			var kick=sin(t*16.+(.54 if side=="R" else 0.))*.93
 			trunk.get_node("Vorne"+side).rotation.x=kick
 			trunk.get_node("Hinten"+side).rotation.x=-kick
-		runner.get_node("Kopf").rotation.x=-.24-bark*.34+leap*.075
+		runner.get_node("Kopf").rotation.x=-.24-bark*.34+leap*.075-.19*hop
 		return
 	runner.position=HOME+Vector3.UP*.42
 	var target=null
@@ -114,14 +120,17 @@ func render(dt):
 		if d<best:
 			target=e.at-HOME
 			best=d
-	var asleep=phase==NAP or (target==null and fmod(t,18.)>10.)
-	var scratch=sin(t*23.)*.5+.5 if not asleep and target==null and fmod(t,18.)>5. and fmod(t,18.)<7. else 0.
+	var asleep=cheer>=1. and (phase==NAP or (target==null and fmod(t,18.)>10.))
+	var scratch=sin(t*23.)*.5+.5 if cheer>=1. and not asleep and target==null and fmod(t,18.)>5. and fmod(t,18.)<7. else 0.
 	body.scale.y=1.+(.04 if phase==NAP else .018)*sin(t*(7. if phase==NAP else 2.4))
-	body.get_node("PfoteR").rotation.x=-1.38*scratch
+	body.position.y=rest_y+.29*hop
+	body.rotation.z=.14*hop*sin(cheer*TAU)
+	body.get_node("PfoteL").rotation.x=-1.16*hop
+	body.get_node("PfoteR").rotation.x=-1.38*scratch-1.16*hop
 	body.get_node("PfoteR").rotation.z=.62*scratch
 	var look=clampf(atan2(target.x,target.z),-1.21,1.21) if target!=null else .23*sin(t*.76)
 	head.rotation.y=lerp_angle(head.rotation.y,look,minf(dt*6.,1.))
-	head.rotation.x=lerpf(head.rotation.x,(.38 if asleep else .058*sin(t*3.))-.37*bark,minf(dt*11.,1.))
+	head.rotation.x=lerpf(head.rotation.x,(.38 if asleep else .058*sin(t*3.))-.37*bark-.38*hop,minf(dt*11.,1.))
 	head.rotation.z=.21*scratch+.045*cos(t*1.41)
 	var lid=.09 if asleep or fmod(t,4.1)<.135 else 1.
 	for eye in ["AugeL","AugeR"]:

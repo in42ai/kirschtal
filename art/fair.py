@@ -1,7 +1,7 @@
-"""Festival costumes, hand weapons and the buried cherry treasury."""
-from math import sin, cos, pi
-from forms import (Part, angles, radial, Z, V, BARK, GOLD, BRASS, OAK, HONEY, RED,
-                   RUBY, NAVY, INK, IVORY, LEAF, TIN, SILVER)
+"""Festival costumes and the buried cherry treasury."""
+from math import sin, cos
+from forms import (Part, angles, radial, Z, BARK, GOLD, BRASS, OAK, HONEY, RED,
+                   RUBY, NAVY, INK, IVORY, LEAF)
 
 TEAL="12cbb3"
 
@@ -43,31 +43,6 @@ def outfits():
     for s in (-1,1):
         bee.ball((s*.293,.306,1.049),(.156,.051,.306),"c2faff",12,(0,s*.69,0))
         bee.ball((s*.251,.324,.856),(.125,.042,.237),"83dfe1",12,(0,s*1.61,0))
-
-
-def weapons(start):
-    for name in ("Lutscher","Axt"):
-        tool=Part(name)
-        tool.rod(start+V((-.061,-.12,-.231)),(.415,.578,.132),.039,IVORY if name=="Lutscher" else BARK)
-        tool.rod((.391,.53,-.115),(.409,.571,.019),.048,GOLD)
-        if name=="Lutscher":
-            c=V((.415,.578,.146))
-            tool.rod(c+V((0,-.037,0)),c+V((0,.037,0)),.194,RED,22)
-            for s in (-1,1):
-                pts=[c+V((.005*i*cos(i*.36),s*.041,.005*i*sin(i*.36))) for i in range(1,38)]
-                tool.path(pts,.02,IVORY,6)
-            tool.ring(c,.189,.026,RUBY,24,(pi/2,0,0))
-            tool.leaf((.409,.584,-.05),(.265,.579,.01),.05,TEAL)
-        else:
-            tool.rod((.415,.578,.022),(.415,.578,.29),.055,BRASS,8,.039)
-            for s in (-1,1):
-                for i in range(6):
-                    a=i/5-.5
-                    edge=(.415+s*(.247-.21*a*a),.578,.156+a*.344)
-                    tool.beam((.415,.578,.156+a*.10),edge,.065,TIN,.049)
-                    tool.ball(edge,(.036,.045,.056),SILVER)
-            tool.ball((.415,.578,.158),.081,GOLD,10)
-            tool.ball((.415,.508,.158),.047,TEAL,8)
 
 
 def schatz():

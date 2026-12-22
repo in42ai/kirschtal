@@ -27,7 +27,7 @@ from pond import weide, birke, schilf, seerose
 from picnic import knoedel
 from orchard import kirsche, tanne
 from village import haus, backstube, scheune, glockenturm, aussicht
-from towers import muehle, gelee, besen, brause
+from towers import muehle, gelee, besen, brause, ausbau
 from characters import laeufer, sieb, segler, sahne, tante, spieler
 from harvest import ernte, bowlingei
 from woodland import hase, goldhase, reh, waschbaer
@@ -39,7 +39,7 @@ from fair import schatz
 from clearing import biber, damm, pilze, kuerbis, zaun, pulverfass, vogelhaus, laterne
 
 BUILDERS = (knoedel, laeufer, sieb, segler, sahne, tante, spieler, ernte, bowlingei,
-            muehle, gelee, besen, brause, haus, backstube, scheune,
+            muehle, gelee, besen, brause, ausbau, haus, backstube, scheune,
             glockenturm, aussicht, kirsche, tanne, alpen,
             weide, birke, schilf, seerose, markt, muhlhaus, hausblau, hausrosa, quelle,
             hase, goldhase, reh, waschbaer, baer, fisch,

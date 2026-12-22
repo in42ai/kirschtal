@@ -141,6 +141,8 @@ func smash(uid,base,at):
 	var push=Vector3(1.,.6,0.).rotated(Vector3.UP,base*2.4)+at.direction_to(center)*1.8
 	var origin={"source":uid,"base":base,"kind":p.kind,"at":p.at,"height":p.extent.y*2.,"level":p.get("level",1)}
 	if p.tower>=0:
+		origin.tower_base=p.base
+		origin.branch=p.branch
 		# Detach the moving mechanism at its spindle, keeping the enamel base.
 		var scale=p.art.scale.x
 		if p.rotor: p.rotor.scale=p.art.scale

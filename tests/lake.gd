@@ -48,13 +48,18 @@ func run():
 	for uid in a.props.keys():
 		var obj=a.props[uid]
 		if obj.kind not in ["haus","backstube","hausblau","hausrosa","scheune","markt","muhlhaus","glockenturm","aussicht"]: continue
-		p.at=obj.at+Vector3.BACK*7.
-		# The centre is now empty. Aim at three actual load-bearing corners.
+		# Stay between the post and the neighbouring market stand.
 		for corner in ["S_NE","S_SE","S_SW"]:
 			var hit=obj.body.transform*obj.parts[corner].form.bounds.get_center()
-			for i in 3:
-				p.cool=0.
-				a.act(1,0,hit)
+			hit.y=obj.at.y+a.fruit.EYE.y
+			var outward=((hit-obj.at)*Vector3(1,0,1)).normalized()
+			p.at=hit+outward*.85-a.fruit.EYE
+			# Some walls protrude past the frame. Give the pistol two seconds to break through.
+			for shot in 30:
+				a.age+=1./15
+				p.tap=-outward
+				a.fruit.fire(1,p)
+				if not obj.parts.has(corner): break
 			if not check(not obj.parts.has(corner),"unbroken post "+obj.kind+" "+corner): return
 		if not check(not a.props.has(uid),"intact "+obj.kind): return
 		buildings+=1

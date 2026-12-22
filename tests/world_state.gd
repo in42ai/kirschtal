@@ -28,7 +28,7 @@ func center(prop, key):
 
 
 func build():
-	host.endless = true
+	host.cleared = 5
 	host.prepare(6)
 	host.fair.choose(2, 1, 0)
 	host.fair.choose(2, host.fair.offers(host.roster[2])[0], 5)
@@ -65,26 +65,29 @@ func build():
 		var tower = host.next_uid
 		var spot = host.ground(x, 6)
 		host.announce(["put", "muehle", spot, -1, tower])
-		host.announce(["boost", tower])
+		host.announce(["boost", tower, 0])
+		host.announce(["boost", tower, 2 if x == 9 else 1])
+		host.announce(["boost", tower, 0])
+		host.announce(["boost", tower, 0])
 		host._damage(tower, 34, spot)
 		if x == 16:
 			id = host.next_uid
-			host._damage(tower, 340, spot)
+			host._damage(tower, 740, spot)
 			host.announce(["land", id, host.debris.moving[id].body.transform, false])
 	host._damage(host.bridge_id, 120, center(host.props[host.bridge_id], "K_8"))
 	for i in 7: host._spawn()
 	host.enemies[0].at = host.ground(8, 13)
 	host._fire(0.1)
 	check(host.projectiles.size() == 1, "tower shot in progress")
-	host.enemies[2].hp -= 16
+	host._hit(2, 16, Vector3.ZERO, find("bienenstock"))
 	host.enemies[2].slow = 0.8
 	host.announce(["pop", 3, host.birds.positions[3]])
 	host.wildlife.tick()
 	host.wildlife.hit(0)
 	host.birds.tick(0.)
 	host.wildlife.scare(host.birds.positions[0],host.birds.positions[0])
-	host.announce(["egg", 7, Vector3(3, 1, 6), Vector3.LEFT])
-	host.announce(["roll", host.ground(0, -17)])
+	host.announce(["egg", 7, Vector3(3, 1, 6), Vector3(-12, 8, 0), 2])
+	host.announce(["roll", host.ground(0, -17), 2])
 	host._roll(0.65)
 	host.announce(["ping", host.ground(5, 5)])
 
@@ -96,6 +99,8 @@ func run():
 	host.setup(870, 1, players, 1, true)
 	build()
 	var state = WorldState.capture(host)
+	check(not WorldState.restore(host, state), "join snapshots cannot replace the host")
+	check(not state.has("solo"), "no saved simulation state on the wire")
 	var raw = var_to_bytes(state)
 	var compressed = raw.compress(FileAccess.COMPRESSION_ZSTD)
 	var received = bytes_to_var(compressed.decompress(raw.size(), FileAccess.COMPRESSION_ZSTD))
@@ -118,6 +123,7 @@ func run():
 	check(host.props.keys() == guest.props.keys(), "obstacle ordering")
 	check(guest.terrain.checksum() == host.terrain.checksum(), "terrain checksum")
 	check(guest.roster[-1].body.position == host.roster[-1].at, "character position")
+	check(guest.cleared == 5 and guest.pit.owner == 2, "completed wave and pit owner")
 	check(not guest.birds.positions.has(3), "missing bird")
 	check(guest.birds.alert.has(0), "alarmed bird on join")
 	check(guest.wildlife.positions.has(guest.wildlife.gold_id), "golden hare on join")
@@ -147,7 +153,7 @@ func run():
 	host.announce(["earth", host.ground(6, -8), 1.5, false])
 	host.announce(["handover", -1, 3, host.roster[-1].at])
 	check(guest.terrain.checksum() == host.terrain.checksum(), "next edit")
-	check(guest.props[find("muehle")].owner == 3, "new owner")
+	check(guest.props[find("bienenstock")].owner == 3, "new owner")
 	check(guest.pit == null and guest.enemies.size() == 6 and guest.fruit.eggs.is_empty(), "continued stream")
 	await physics_frame
 	guest.tick(1.0 / 60.0)

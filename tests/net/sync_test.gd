@@ -98,7 +98,12 @@ class Probe extends Node:
 					a._damage(uid,120,house.body.transform*house.parts[key].form.bounds.get_center())
 				break
 			a.announce(["arrive", 1, 0, a.ground(0,-29), 100])
-			a.announce(["defeat", 1])
+			if a.team == 0:
+				var uid = a.next_uid
+				a.announce(["put", "muehle", a.ground(-8,4), 2, uid])
+				a._hit(1, 120, a.props[uid].at, uid)
+			else:
+				a.announce(["defeat", 1])
 			a.announce(["arrive", 10+a.team, 2, a.ground(0,-42), 73+a.team])
 			a.enemies[10+a.team].anger = 3.2
 			a.enemies[10+a.team].cool = 1.2
@@ -139,7 +144,7 @@ class Probe extends Node:
 		if me == 2:
 			p.trigger = Vector3(1,1,0).normalized() if age < 1.5 else Vector3.ZERO
 		if me == 4:
-			p.slot = 9
+			p.alt = true
 			p.trigger = Vector3.BACK if age <= dt else Vector3.ZERO
 		sync.input_move(move, .3, false)
 		if me != 1:
@@ -157,6 +162,15 @@ class Probe extends Node:
 
 	@rpc("authority", "reliable")
 	func verify(hashes: PackedInt64Array, position: Vector3, props: int, ruins: Dictionary) -> void:
+		if me != 4:
+			var uid = local.tower_at(local.ground(-8,4))
+			var record = local.tower_results.get(uid)
+			if not record or record.kills != 1 or record.damage != 100:
+				_failed("Missing live tower statistics")
+				return
+		elif not local.tower_results.is_empty():
+			_failed("Received other team's tower statistics")
+			return
 		if local.wildlife.positions.has(local.team) or not local.wildlife.positions.has(1 - local.team):
 			_failed("Animal hit applied to the wrong arena")
 			return

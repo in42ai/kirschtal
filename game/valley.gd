@@ -21,15 +21,12 @@ const EXTENTS = {
 	"pulverfass":Vector3(.445,.55,.445),"vogelhaus":Vector3(.26,1.06,.22)
 }
 const GARDEN_HP={"pilze":8,"kuerbis":18,"zaun":40,"pulverfass":18,"vogelhaus":24}
-const TOOLS = ["Pflücker","Graben","Erdwall","Kernmühle","Geleekocher","Schneebesen","Brausekessel","Kernkegeln","Apfelwirbel","Bowling-Ei",
-	"Bienenstock","Eiskanone","Chilikanone","Boxhandschuh","Ventilator","Bananenwerfer"]
-const TOWERS = ["muehle","gelee","besen","brause","bienenstock","eis","chili","box","ventilator","banane"]
-# Keep the 16 selectable tools separate from the network actions for ping,
-# repair, upgrade, sell and prop. Index both lists by tower kind.
-const TOWER_SLOTS = [3,4,5,6,10,11,12,13,14,15]
-const TOWER_ACTIONS = [3,4,5,6,13,14,15,16,17,18]
-const COST = [40,50,45,75,60,55,70,50,65,45]
-const REACH = [15,10,19,17,18,14,13,8,11,12]
+const TOOLS = ["Kirschpistole","Schaufel","Erdwall","Kernmühle","Geleekocher","Schneebesen","Brausekessel","Kernkegeln"]
+const Towers=preload("res://towers.gd")
+const TOWERS=Towers.MODELS
+const TOWER_ACTIONS = [3,4,5,6]
+const COST = Towers.PRICE
+const REACH = Towers.REACH
 const CHERRY = Color("bc2746")
 const CREAM = Color("fff3d3")
 const MINT = Color("97dc93")
@@ -253,6 +250,9 @@ func put(kind:String,at:Vector3,yaw=0.,owner_id=0,uid=-1):
 	var health=210 if tower>=0 else GARDEN_HP.get(kind,450 if extent.x>1.5 else 110)
 	var p={"kind":kind,"at":at,"extent":extent,"body":body,"art":art,
 		"hp":health,"maxhp":health,"tower":tower,"owner":owner_id,"level":1,"cool":0.}
+	if tower>=0:
+		p.base=tower
+		p.branch=0
 	props[uid]=p
 	if kind=="bruecke" or kind in Structure.TREES or kind in Structure.HOUSES:
 		body.rotation.y=yaw

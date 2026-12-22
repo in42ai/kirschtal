@@ -115,15 +115,16 @@ func split(e):
 		for s in [-1,1]:
 			var at=e.at+Vector3.RIGHT.rotated(Vector3.UP,e.yaw)*s*.44
 			if not is_finite(arena._walk_floor(at)): at=e.at
-			young.append([at,roundi(e.full*.24)])
+			young.append([at,roundi(e.full*.24),e.wave])
 	while not young.is_empty() and arena.enemies.size()<150:
 		var child=young.pop_front()
 		while arena.enemies.has(arena.next_thief): arena.next_thief+=1
-		arena.announce(["arrive",arena.next_thief,arena.Thieves.SMALL,child[0],child[1]])
+		arena.announce(["arrive",arena.next_thief,arena.Thieves.SMALL,child[0],child[1],child[2],arena.Thieves.ORDINARY])
 		arena.next_thief+=1
 
 func barrage(e):
 	var king=e.kind==arena.Thieves.KING
+	var hunter=e.role==arena.Thieves.HUNTER
 	if king:
 		var phase=int(e.hp<=e.full*.67)+int(e.hp<=e.full*.33)
 		if phase>e.stage:
@@ -143,16 +144,35 @@ func barrage(e):
 		var p=arena.props[id]
 		if p.tower<0: continue
 		var distance=e.at.distance_squared_to(p.at)
-		if distance<=(182. if king else 100.): targets.append(id)
+		if distance<=(256. if hunter else (182. if king else 100.)): targets.append(id)
 	if targets.is_empty(): return
 	targets.sort_custom(func(x,y):
+		if hunter and arena.props[x].level!=arena.props[y].level:
+			return arena.props[x].level>arena.props[y].level
 		return e.at.distance_squared_to(arena.props[x].at)<e.at.distance_squared_to(arena.props[y].at))
 	var count=1+e.stage if king else 1
 	for id in targets.slice(0,count):
 		var origin=e.at+Vector3.UP*(3.25 if king else .65)
 		var bomb={"id":id,"from":origin,"to":arena.props[id].at,"damage":38 if king else 26,"start":arena.age}
+		if hunter:
+			bomb.from=e.at+Vector3.UP*1.6
+			bomb.damage=42+mini(e.wave,30)
 		arena.announce(["cherry_bomb",bomb])
-	e.skill=6.-e.stage if king else 5.2
+	e.skill=4.2 if hunter else (6.-e.stage if king else 5.2)
+
+# One backpack makes one narrow, diggable causeway. Use the same bank
+# test as the logger so a clear walk across an existing deck costs nothing.
+func fill_trench(e):
+	if e.stage!=0 or e.skill>0. or e.at.length()<6.: return
+	e.skill=.34
+	var span=_crossing(e.at)
+	if not span: return
+	var steps=roundi(span[0].distance_to(span[1]))
+	for i in range(1,steps):
+		var center=span[0].lerp(span[1],float(i)/steps)+Vector3.DOWN*1.14
+		arena.announce(["earth",center,1.18,true,"fill"])
+	arena.announce(["raider_stage",e.uid,1])
+	arena.announce(["warning","bau",e.at])
 
 # Cut a walkable tube rather than teleporting past a wall. Leave a strip
 # of intact roof beneath the obstacle's footings. Each mole tunnels once.

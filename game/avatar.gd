@@ -2,7 +2,7 @@ extends Node3D
 
 const CLOTH = ["20aea1","ef5738","8e5be0","ffb72a"]
 const HAIR = ["773627","342039","ffc561","cd5330"]
-const TOOLS = ["Pfluecker","Spaten","Spaten","Hammer","Hammer","Hammer","Hammer","Kern","Presse","Ei"]
+const TOOLS = ["Kirsche","Spaten","Spaten","Hammer","Hammer","Hammer","Hammer","Kern"]
 const Fair=preload("res://fair.gd")
 const WAIST=.69
 const HIP=.662
@@ -29,16 +29,19 @@ static func _attach(part,pivot):
 static func _gear(arena):
 	var gear=arena.model("ernte")
 	gear.name="Werkzeug"
-	var egg=arena.model("bowlingei")
-	egg.name="Ei"
-	egg.scale=Vector3.ONE*.351
-	egg.position=Vector3(.357,-.088,-.494)
-	gear.add_child(egg)
+	var flash=gear.get_node("Funke")
+	flash.hide()
+	var light=StandardMaterial3D.new()
+	light.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.vertex_color_use_as_albedo=true
+	flash.material_override=light
+	flash.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var right=gear.get_node("HandR")
 	for tool in gear.get_children():
-		if tool.name in TOOLS or tool.name in ["Lutscher","Axt"]:
+		if tool.name in TOOLS or tool.name in Fair.ITEMS:
 			tool.hide()
 			_attach(tool,right)
+			for barrel in tool.get_children(): barrel.set_meta("rest",barrel.position)
 	return gear
 
 static func create(arena,id,index,display_name):
@@ -84,25 +87,73 @@ static func _weapon(gear,weapon):
 	gear.set_meta("weapon",weapon)
 	gear.set_meta("slot",-1)
 
+# Every gun has two independent moving parts. Each pivot is the exit point
+# of its own barrel, so changing a model also moves the spark and tracer.
+static func fire(p,egg:bool):
+	# A map click may aim and shoot in the same tick, before the next render.
+	var gear=p.art.get_node("Oberkoerper/Werkzeug")
+	if not p.art.visible and p.art.has_meta("hands"):
+		gear=p.art.get_meta("hands")
+	else:
+		p.art.rotation.y=p.yaw+PI
+	if gear.get_meta("weapon",0)!=p.worn.z: _weapon(gear,p.worn.z)
+	if gear.get_meta("slot",-1)!=0: _select(gear,0)
+	var gun=gear.get_meta("gun")
+	var barrel=gun.get_node(String(gun.name)+("Ei" if egg else "Lauf"))
+	if gear.has_meta("barrel"): _reset_fire(gear)
+	gear.set_meta("barrel",barrel)
+	gear.set_meta("egg",egg)
+	gear.set_meta("kick",1.)
+	return p.body.get_parent().to_local(barrel.global_position)
+
+static func _reset_fire(gear):
+	if gear.has_meta("barrel"):
+		var barrel=gear.get_meta("barrel")
+		barrel.position=barrel.get_meta("rest")
+		gear.remove_meta("barrel")
+	gear.set_meta("kick",0.)
+	gear.get_node("Funke").hide()
+
+static func _select(gear,slot):
+	_reset_fire(gear)
+	gear.set_meta("slot",slot)
+	gear.set_meta("stroke",0.)
+	var weapon=gear.get_meta("weapon",0)
+	var selected=Fair.ITEMS[weapon-1] if slot==0 and weapon else TOOLS[slot]
+	for tool in gear.get_node("HandR").get_children():
+		tool.visible=tool.name==selected
+		if tool.visible and slot==0: gear.set_meta("gun",tool)
+
+static func _fire_pose(gear,dt,kick):
+	var flash=gear.get_node("Funke")
+	var egg=gear.get_meta("egg",false)
+	var barrel=gear.get_meta("barrel")
+	if barrel.name=="MinigunLauf": barrel.rotate_z(dt*kick*24.)
+	barrel.position=barrel.get_meta("rest")+Vector3.BACK*kick*(.098 if egg else .056)
+	flash.visible=kick>(.66 if egg else .51)
+	if flash.visible:
+		flash.transform=gear.get_node("HandR").transform*barrel.get_parent().transform*barrel.transform
+		flash.scale*=kick*(1.39 if egg else 1.)
+		flash.material_override.albedo_color=Color(1.7,1.3,1.) if not egg else Color(.8,2.,2.8)
+	if kick==0.: gear.remove_meta("barrel")
+	gear.set_meta("kick",move_toward(kick,0.,dt*(5. if egg else 13.)))
+
 static func _pose(gear,dt,slot,shooting,stride,paddle,first_person=false):
-	if slot>=10: slot=3
+	if gear.get_meta("slot",-1)!=slot: _select(gear,slot)
 	var right=gear.get_node("HandR")
-	if gear.get_meta("slot",-1)!=slot:
-		gear.set_meta("slot",slot)
-		gear.set_meta("stroke",0.)
-		var weapon=gear.get_meta("weapon",0)
-		var selected=Fair.ITEMS[weapon-1] if slot==0 and weapon else TOOLS[slot]
-		for tool in right.get_children(): tool.visible=tool.name==selected
 	var stroke=move_toward(gear.get_meta("stroke",0.),1. if shooting else 0.,dt*(12. if shooting else 7.))
 	gear.set_meta("stroke",stroke)
 	var reach=.28 if first_person else 1.
 	# The gear faces -Z, so HandR is on the same side as BeinL after its half turn.
 	gear.get_node("HandL").rotation.x=reach*(-stride*.65+paddle+stroke*.16)
 	var swing=stride*.42-paddle*.24
-	if slot==8:
-		right.get_node("Presse/Wirbel").rotate_z(dt*(17. if shooting else .87))
-		swing=swing*.28+.14*stroke
-	elif slot==7 or slot==9:
+	if slot==0:
+		var kick=gear.get_meta("kick")
+		var lift=.43 if gear.get_meta("egg",false) else .16
+		right.rotation=Vector3(reach*(swing*.28+lift*kick),0.,kick*.045)
+		if gear.has_meta("barrel"): _fire_pose(gear,dt,kick)
+		return
+	if slot==7:
 		swing+=.84*stroke
 		right.get_node(TOOLS[slot]).visible=stroke==0.
 	else:
@@ -147,6 +198,7 @@ func setup(arena,p):
 	player=p
 	roster=arena.roster
 	hands=_gear(arena)
+	p.art.set_meta("hands",hands)
 	add_child(hands)
 	hands.scale=Vector3.ONE*.245
 	hands.get_node("HandL").position.x-=.4
@@ -194,6 +246,8 @@ func _names(overhead):
 	on_map=overhead
 
 func update(dt,slot,overhead,shooting):
+	if overhead!=on_map:
+		_reset_fire(hands if overhead else player.art.get_node("Oberkoerper/Werkzeug"))
 	_names(overhead)
 	visible=not overhead and player.down<=0
 	if not visible: return
@@ -212,6 +266,8 @@ func update(dt,slot,overhead,shooting):
 	if hands.get_meta("weapon",0)!=player.worn.z: _weapon(hands,player.worn.z)
 	_pose(hands,dt,slot,shooting,stride,paddle,true)
 	var bob=sin(clock*2.7)*.0018+absf(stride)*.009
-	var kick=sin(clock*TAU*15.)*.005 if slot==8 and shooting else 0.
+	var kick=hands.get_meta("kick")*.011 if slot==0 else 0.
 	hands.position=Vector3(.049+stride*.012+sway*.016,bob-.066,kick-.086)
+	if slot==0: hands.position+=Vector3(.006,-.028,-.021)
+	hands.rotation.y=.157 if slot==0 else 0.
 	hands.rotation.z=stride*.063+sway*.09

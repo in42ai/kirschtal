@@ -68,7 +68,7 @@ func run():
 	a.age=w.paths[gold].return_at
 	w.tick()
 	at=w.positions[gold]
-	other.slot=a.fruit.EGG
+	other.alt=true
 	other.tap=Vector3.BACK
 	a.fruit.fire(2,other)
 	a.fruit._explode(a.fruit.serial,at)

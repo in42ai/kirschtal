@@ -145,3 +145,72 @@ def brause():
     for x,y,z,r in [(-.044,-1.017,2.345,.121),(.095,-.987,2.555,.071),(-.061,-1.035,2.72,.131)]:
         p.ball((x,y,z),r,"74dcfb",10)
         p.ball((x-r*.42,y-r*.68,z+r*.48),r*.203,IVORY,6)
+
+
+def ausbau():
+    """Clip-on fittings. Barrels are in the rotating turret's local frame."""
+    armor = Part("Panzer")
+    armor.ring((0,0,.148),1.091,.066,BRASS,16)
+    for a in angles(8):
+        turn = a+.393
+        v = radial(turn)
+        armor.box(v*.996+Z*.325,(.197,.34,.47),NAVY,(0,-.31,turn),.047)
+        armor.box(v*1.04+Z*.342,(.179,.227,.303),TIN,(0,-.31,turn),.032)
+        armor.ball(v*1.129+Z*.349,.071,GOLD,8)
+        armor.rod(v*1.052+Z*.182,v*.826+Z*.884,.089,BRASS,9)
+        armor.rod(v*.913+Z*.611,v*.837+Z*.857,.118,GOLD,9)
+    armor.ring((0,0,.86),.836,.052,IVORY,12)
+    # A rotating six-chamber cherry press. The central pip exits at z=1.52.
+    drum=Part("Trommel",(0,-.83,.739))
+    here=drum.origin
+    drum.rod(here+Y*.329,here+Y*.014,.423,IRON,14)
+    drum.rod(here+Y*.066,here-Y*.063,.438,GOLD,14)
+    drum.rod(here,here-Y*.683,.139,RUBY,12)
+    drum.rod(here-Y*.593,here-Y*.691,.167,BRASS,12)
+    drum.rod(here-Y*.69,here-Y*.693,.113,NAVY,12)
+    for a in angles(6):
+        pin=here+V((cos(a),0,sin(a)))*.276
+        drum.rod(pin,pin-Y*.589,.115,NAVY,10)
+        drum.rod(pin-Y*.086,pin-Y*.136,.13,GOLD,10)
+        drum.rod(pin-Y*.486,pin-Y*.62,.131,SILVER,10)
+        drum.rod(pin-Y*.62,pin-Y*.623,.085,"181e30",10)
+    drum.rod(here-Y*.334,here-Y*.459,.417,RED,14)
+    drum.rod(here-Y*.409,here-Y*.46,.424,IVORY,14)
+    # A thick flared rim wraps the previous soda spout.
+    barrel=Part("Granate",(0,-.93,1.046))
+    here=barrel.origin
+    barrel.rod(here+Y*.232,here-Y*.476,.331,NAVY,16,.446)
+    barrel.rod(here+Y*.08,here-Y*.06,.378,BRASS,16)
+    barrel.rod(here-Y*.351,here-Y*.56,.493,GOLD,16)
+    barrel.rod(here-Y*.435,here-Y*.502,.506,RED,16)
+    barrel.rod(here-Y*.56,here-Y*.58,.377,"172647",16)
+    barrel.rod(here-Y*.58,here-Y*.585,.265,"0d1022",16)
+    for a in angles(12):
+        pin=here+V((cos(a),0,sin(a)))*.401
+        barrel.ball(pin-Y*.553,.043,IVORY,7)
+
+    boost=Part("Triebwerk")
+    for s in (-1,1):
+        pos=V((1.015*s,0.,.32))
+        boost.beam(pos,pos-V((.367*s,0,0)),.34,NAVY)
+        boost.rod(pos,pos+Z*.784,.188,RED,10)
+        boost.rod(pos+Z*.095,pos+Z*.367,.207,IVORY,10)
+        for h in [0,.531,.817]:
+            boost.ring(pos+Z*h,.184,.042,BRASS,10)
+        boost.rod(pos+Z*.817,pos+Z*.987,.185,GOLD,10,.117)
+        boost.ball(pos+Z*.991,.137,"77efff",10)
+        for i in range(3):
+            boost.box(pos+V((s*.19,0,.562+i*.099)),(.258+i*.066,.176,.052),HONEY,bevel=.012)
+    boost.ring((0,0,1.01),.833,.047,GOLD,16)
+    # A floating gold crown swings clear of the tallest whisk.
+    crown=Part("Krone",(0,0,3.23))
+    here=crown.origin
+    crown.lathe(here,[(.448,0),(.509,.123),(.492,.191)],GOLD,16)
+    crown.ring(here,.457,.053,BRASS,16)
+    crown.ring(here+Z*.178,.504,.043,IVORY,16)
+    for a in angles(8):
+        tip=here+radial(a)*.58+Z*.466
+        crown.rod(here+radial(a)*.39+Z*.158,tip,.174,GOLD,7,.044,False)
+        crown.ball(tip,.087,HONEY,9)
+        crown.ball(here+radial(a)*.489+Z*.105,.081,RUBY,8)
+        crown.ball(here+radial(a)*.535+Z*.14,.028,IVORY,7)

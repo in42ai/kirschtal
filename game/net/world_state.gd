@@ -1,13 +1,16 @@
 extends RefCounted
-## A join snapshot contains only the guest's arena. Rebuild from the same
-## seeded map, then continue with the normal ordered events and live samples.
+## Rebuild one arena from its seeded map. A guest receives live updates after
+## joining. Solo saves also need all timers and state to run the simulation.
 
-const ARENA := ["age", "endless", "wave", "lane", "waiting", "sent", "time_to_spawn", "defeats",
+const ARENA := ["age", "wave", "cleared", "lane", "waiting", "sent", "time_to_spawn", "defeats",
 	"hp", "bowl_limit", "next_thief", "next_uid", "bridge_sections", "dirt_revision", "pit_ready"]
 const PLAYER := ["at", "worn", "owned", "perks", "next_bonus", "home", "yaw", "hp", "gold", "earth", "down", "ready", "slot",
-	"shooting", "fill", "impact", "pulse", "trace"]
-const THIEF := ["kind", "at", "yaw", "hp", "full", "slow", "anger", "rush", "cool", "skill",
+	"shooting", "alt", "next_egg", "impact", "pulse", "trace", "stats"]
+const THIEF := ["kind", "wave", "role", "at", "yaw", "hp", "full", "slow", "anger", "rush", "cool", "skill",
 	"flight", "landing", "stage", "timber", "lost", "coating"]
+const SOLO_ARENA := ["purse", "bounty", "total_damage", "tower_results"]
+const SOLO_PLAYER := ["cool", "mark", "next_seed", "next_edit", "until"]
+const SOLO_THIEF := ["target", "bounty", "tree", "start", "drill", "scorch"]
 
 
 static func _copy(source, fields: Array) -> Dictionary:
@@ -29,7 +32,7 @@ static func _piece(piece: Dictionary) -> Dictionary:
 	return data
 
 
-static func capture(a) -> Dictionary:
+static func capture(a, solo := false) -> Dictionary:
 	var hashes: PackedInt64Array = a.terrain.section_hashes()
 	var state := {
 		"seed":a.seed_value, "team":a.team, "arena":_copy(a, ARENA),
@@ -48,7 +51,9 @@ static func capture(a) -> Dictionary:
 		var p = a.props[id]
 		var data := {"kind":p.kind, "hp":p.hp}
 		if p.tower >= 0:
-			data.merge(_copy(p, ["at", "owner", "level", "cool"]))
+			data.merge(_copy(p, ["at", "owner", "level", "branch", "cool"]))
+			data.tower_base = p.base
+			if not solo and a.tower_results.has(id): data.record = a.tower_results[id].duplicate()
 		elif p.kind == "stuetze":
 			data.at = p.at
 			data.height = p.extent.y * 2.0
@@ -60,9 +65,20 @@ static func capture(a) -> Dictionary:
 				data.parts[key] = p.parts[key].hp
 		state.props[id] = data
 	for id in a.debris.moving:
-		state.pieces[id] = _piece(a.debris.moving[id])
+		var piece = a.debris.moving[id]
+		state.pieces[id] = _piece(piece)
+		if solo:
+			var motion := _copy(piece, ["start", "rest", "speed", "hit"]).duplicate(true)
+			motion.velocity = piece.body.linear_velocity
+			motion.spin = piece.body.angular_velocity
+			state.pieces[id].motion = motion
 	for id in a.enemies:
-		state.thieves[id] = _copy(a.enemies[id], THIEF).duplicate(true)
+		var e = a.enemies[id]
+		var thief := _copy(e, THIEF)
+		if solo:
+			for key in SOLO_THIEF:
+				if e.has(key): thief[key] = e[key]
+		state.thieves[id] = thief.duplicate(true)
 	for shot in a.projectiles:
 		var flight = shot.duplicate()
 		flight.erase("art")
@@ -71,9 +87,19 @@ static func capture(a) -> Dictionary:
 		var egg = a.fruit.eggs[id]
 		state.eggs[id] = [egg.body.position, egg.body.velocity, egg.fuse]
 	if a.pit != null:
-		state.pit = _copy(a.pit, ["end", "at", "velocity", "time"])
+		state.pit = _copy(a.pit, ["end", "at", "velocity", "time", "owner"])
+		if solo: state.pit.hit = a.pit.hit.duplicate()
 	if a.ping_until > a.age:
 		state.ping = [a.ping_at, a.ping_until]
+	if solo:
+		state.solo = {
+			"arena":_copy(a, SOLO_ARENA).duplicate(true), "player":_copy(a.roster[1], SOLO_PLAYER),
+			"guard":_copy(a.guard, ["bark_at", "next_hit"]).duplicate(true),
+			"young":a.raiders.young.duplicate(true), "fuses":a.powder.fuses.duplicate(),
+			"impacts":a.debris.impacts.duplicate(true), "serial":a.fruit.serial,
+			"rng":a.random.state, "phase":a.weather.phase, "animal_rng":a.wildlife.rng.state,
+			"gold_until":a.wildlife.gold_until, "meadow":a.wildlife.homes[a.wildlife.gold_id],
+		}
 	return state
 
 
@@ -81,9 +107,10 @@ static func _create(a, id: int, data: Dictionary) -> bool:
 	if data.kind == "stuetze":
 		a.caves.place(id, data.at, data.height)
 	elif data.kind in a.TOWERS:
-		a.put(data.kind, data.at, 0.0, data.get("owner", 0), id)
-		if data.level == 2:
-			a.apply_event(["boost", id])
+		a.put(a.TOWERS[data.tower_base], data.at, 0.0, data.get("owner", 0), id)
+		for level in range(2, data.level+1):
+			a.apply_event(["boost", id, data.branch if level==3 else 0])
+		if data.has("record"): a.tower_results[id] = data.record.duplicate()
 	return a.props.has(id) and a.props[id].kind == data.kind
 
 
@@ -112,6 +139,11 @@ static func _restore_pieces(a, pieces: Dictionary) -> bool:
 		moving.body.transform = piece.pose
 		moving.target = piece.pose
 		moving.hp = piece.hp
+		if piece.has("motion"):
+			moving.body.linear_velocity = piece.motion.velocity
+			moving.body.angular_velocity = piece.motion.spin
+			for key in ["start", "rest", "speed", "hit"]:
+				moving[key] = piece.motion[key]
 	# A broken tower always creates a base and a rotor. Either may have
 	# been removed already while the other is still on the map.
 	for id in a.debris.moving.keys():
@@ -174,25 +206,32 @@ static func _restore_actors(a, state: Dictionary) -> void:
 		p.server_at = p.at
 		p.body.position = p.at
 		p.body.velocity = state.players[id].velocity
+		p.body.reset_physics_interpolation()
 	for id in state.thieves:
 		var data = state.thieves[id]
-		a.apply_event(["arrive", id, data.kind, data.at, data.full])
+		a.apply_event(["arrive", id, data.kind, data.at, data.full, data.wave, data.role])
 		for key in THIEF:
 			a.enemies[id][key] = data[key]
+		if a.is_host:
+			for key in SOLO_THIEF:
+				if data.has(key): a.enemies[id][key] = data[key]
 		if a.show_visuals: a.enemies[id].node.animate(a.enemies[id], 0.0, false)
 	for bomb in state.bombs: a.raiders.drop(bomb)
 	a.projectiles = state.projectiles.duplicate(true)
 	for id in state.eggs:
 		var egg = state.eggs[id]
-		a.fruit.spawn(id, egg[0], Vector3.ZERO)
-		a.fruit.eggs[id].body.velocity = egg[1]
+		a.fruit.spawn(id, egg[0], egg[1])
 		a.fruit.eggs[id].fuse = egg[2]
+		if a.is_host: a.fruit.eggs[id].shooter = a.roster[1]
 	if state.has("pit"):
-		a.apply_event(["roll", state.pit.end - Vector3.UP * 0.76])
+		a.apply_event(["roll", state.pit.end - Vector3.UP * 0.76, state.pit.owner])
 		a.pit.at = state.pit.at
 		a.pit.body.position = a.pit.at
 		a.pit.velocity = state.pit.velocity
 		a.pit.time = state.pit.time
+		# The previous pit can still be rolling when the next wave begins.
+		a.pit_ready = state.arena.pit_ready
+		if a.is_host: a.pit.hit = state.pit.hit.duplicate()
 	if state.has("ping"):
 		a.apply_event(["ping", state.ping[0]])
 		a.ping_until = state.ping[1]
@@ -203,7 +242,9 @@ static func _restore_actors(a, state: Dictionary) -> void:
 		if a.show_visuals:
 			a.birds.flock[index].hide()
 	a.birds.tick(0.0)
-	a.wildlife.paths = state.wildlife.duplicate(true)
+	# Hide hunted animals now. Hosts skip these until the respawn deadline.
+	for id in state.wildlife.size():
+		a.wildlife.follow(id, state.wildlife[id].duplicate(true))
 	a.wildlife.tick()
 	a.caves.pending = state.warnings.duplicate()
 	if a.show_visuals:
@@ -212,8 +253,26 @@ static func _restore_actors(a, state: Dictionary) -> void:
 			a.caves.cracks[at] = a.caves.Dust.warning(a, at, seconds)
 
 
-static func restore(a, state: Dictionary) -> bool:
-	if a.is_host or state.get("seed") != a.seed_value or state.get("team") != a.team:
+static func _restore_solo(a, data: Dictionary) -> void:
+	for key in SOLO_ARENA: a[key] = data.arena[key]
+	for key in SOLO_PLAYER: a.roster[1][key] = data.player[key]
+	for key in data.guard: a.guard[key] = data.guard[key]
+	a.raiders.young = data.young
+	a.powder.fuses = data.fuses
+	a.debris.impacts = data.impacts
+	a.fruit.serial = data.serial
+	a.random.state = data.rng
+	a.weather.phase = data.phase
+	a.weather.tick(0.0)
+	a.wildlife.rng.state = data.animal_rng
+	a.wildlife.gold_until = data.gold_until
+	a.wildlife.homes[a.wildlife.gold_id] = data.meadow
+
+
+static func restore(a, state: Dictionary, solo := false) -> bool:
+	if a.is_host != solo or state.has("solo") != solo:
+		return false
+	if state.get("seed") != a.seed_value or state.get("team") != a.team:
 		return false
 	if state.players.size() != a.roster.size() or not a.roster.has_all(state.players.keys()):
 		return false
@@ -228,6 +287,7 @@ static func restore(a, state: Dictionary) -> bool:
 	var ok := _restore_pieces(a, state.pieces) and _restore_props(a, state.props)
 	a.debris.restoring = false
 	if ok:
+		if solo: _restore_solo(a, state.solo)
 		_restore_actors(a, state)
 		a.rebuild()
 	a.set_block_signals(blocked)

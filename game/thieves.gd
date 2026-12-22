@@ -2,6 +2,7 @@ extends Node3D
 ## Animate the live model only. Detached pieces still use the original GLB.
 
 enum { RUNNER, SHIELD, GLIDER, HEALER, BOSS, MOLE, LOGGER, SLIME, SMALL, BALLOON, KING }
+enum { ORDINARY, SPRINTER, ARMORED, HUNTER, PAVER }
 const LEG_ARC=[.59,.36,0.,.48,.33,.62,.47,.54,.49,0.,.37]
 
 var body:Node3D
@@ -21,8 +22,9 @@ var bundle:MeshInstance3D
 var footfall=0.
 var puppet
 var flame:MeshInstance3D
+var fins=[]
 
-func setup(model:Node3D,kind:int,id:int):
+func setup(model:Node3D,kind:int,id:int,role:int=ORDINARY):
 	add_child(model)
 	body=model.get_node("Koerper")
 	arm=model.get_node("Werkzeug")
@@ -40,7 +42,9 @@ func setup(model:Node3D,kind:int,id:int):
 		leg_bounds=left.get_aabb()
 		if kind==BOSS: scale=Vector3.ONE*1.15
 		elif kind==KING: scale=Vector3.ONE*1.17
-	if kind in [RUNNER,SHIELD,HEALER,LOGGER]:
+	if role!=ORDINARY:
+		_outfit(role,kind)
+	elif kind in [RUNNER,SHIELD,HEALER,LOGGER]:
 		var cargo=get_parent().model("gepaeck")
 		for item in cargo.get_children(): item.owner=null
 		if kind==LOGGER:
@@ -68,6 +72,44 @@ func setup(model:Node3D,kind:int,id:int):
 		flame=get_parent().ball(body,Vector3.UP*4.05,.44,Color("ffbb3c99"))
 		flame.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		flame.hide()
+
+func _outfit(role,kind):
+	var a=get_parent()
+	var gold=Color("ffb11b")
+	match role:
+		SPRINTER:
+			for side in [-1,1]:
+				var fin=a.ball(body,Vector3(.51*side,1.52,-.09),.28,Color("53defa"))
+				fin.scale=Vector3(1.,.34,.42)
+				a.ball(fin,Vector3(-.055*side,-.43,0),.21,Color("0a97db"))
+				fins.append(fin)
+		ARMORED:
+			var boss=kind==BOSS
+			var top=2.48 if boss else 1.48
+			var radius=1.27 if boss else .52
+			a.ball(body,Vector3.UP*top,radius,gold).scale.y=.39
+			for side in [-1,1]:
+				var at=Vector3(1.25*side,2.,-.15) if boss else Vector3(.43*side,.9,-.08)
+				var guard=a.ball(body,at,radius*.48,gold)
+				guard.scale.y=.74
+				a.ball(guard,Vector3.BACK*radius*.45,radius*.1,Color("fff1a7"))
+			a.ball(body,Vector3(0,top,radius*.96),radius*.18,Color("d12462"))
+		HUNTER:
+			var bomb=a.ball(body,Vector3(-.54,.99,.28),.34,a.CHERRY)
+			a.ball(bomb,Vector3(-.12,.15,.25),.061,a.CREAM)
+			a.box(bomb,Vector3(.04,.41,0),Vector3(.064,.22,.064),Color("68422b")).rotation.z=-.42
+			flame=a.ball(bomb,Vector3(.09,.54,0),.09,Color("ffbc39"))
+			flame.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		PAVER:
+			bundle=a.box(body,Vector3(0,.92,-.53),Vector3(.91,.8,.44),Color("ac7141"))
+			for side in [-1,1]:
+				a.box(bundle,Vector3(.3*side,0,0),Vector3(.084,.83,.47),Color("614532"))
+			a.ball(bundle,Vector3.UP*.43,.46,Color("74b634")).scale=Vector3(1.1,.42,.65)
+			var shovel=a.box(body,Vector3(-.51,1.1,.22),Vector3(.07,.96,.07),Color("71482b"))
+			shovel.rotation.z=.24
+			a.ball(shovel,Vector3.UP*.58,.18,Color("d0ecff")).scale=Vector3(1.,1.24,.23)
+			a.box(shovel,Vector3.UP*.46,Vector3(.35,.2,.08),Color("9fb9c9"))
+			a.box(shovel,Vector3.UP*.41,Vector3(.085,.29,.12),Color("677995"))
 
 func scatter(source:Vector3):
 	if not gear or not gear.visible: return
@@ -98,7 +140,7 @@ func land(at:Vector3):
 
 func animate(e,dt:float,at_bowl:bool):
 	if gear and e.lost: gear.hide()
-	if bundle: bundle.visible=e.timber
+	if bundle: bundle.visible=e.timber if e.kind==LOGGER else e.stage==0
 	if e.flight!=Vector3.ZERO:
 		if not puppet: launch(e)
 		puppet.follow(e.at,dt)
@@ -152,6 +194,9 @@ func animate(e,dt:float,at_bowl:bool):
 			pitch+=.17*walk
 			spoon-=.47*step
 			bob*=1.6
+			for fin in fins:
+				fin.rotation.z=signf(fin.position.x)*(.58+.27*step)
+			if flame: flame.scale=Vector3.ONE*(1.+.32*cos(clock*19.))
 		SHIELD:
 			pitch+=.095*walk
 			roll*=.45

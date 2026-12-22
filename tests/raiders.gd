@@ -15,10 +15,10 @@ func check(ok,label):
 		printerr("FAIL  ",label)
 		failures+=1
 
-func spawn(kind,pos):
+func spawn(kind,pos,role=Thief.ORDINARY):
 	var id=a.next_thief
 	a.next_thief+=1
-	a.announce(["arrive",id,kind,pos,a.LIFE[kind]])
+	a.announce(["arrive",id,kind,pos,a.LIFE[kind],a.wave,role])
 	var e=a.enemies[id]
 	e.skill=0.
 	return e
@@ -52,35 +52,51 @@ func rejoin():
 		a.enemies.erase(e.uid)
 
 func waves():
-	for number in [2,3,4,5,9,10]:
+	var bosses={5:[Thief.KING],10:[Thief.BOSS],15:[Thief.KING,Thief.KING],20:[Thief.BOSS],
+		25:[Thief.KING,Thief.BOSS,Thief.KING],30:[Thief.BOSS,Thief.KING,Thief.BOSS,Thief.KING]}
+	for number in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,19,20,25,30,55]:
 		a.wave=number
-		a.endless=number>9
 		a.sent=0
 		a.begin()
 		var types=[]
+		var roles=[]
+		check(a.Waves.title(number)!="" and a.Waves.hint(number)!="","Every wave has a preview")
 		while a.waiting>0:
 			a._spawn()
 			var e=a.enemies[a.next_thief-1]
+			check(e.wave==number,"Track originating wave")
+			if e.kind==Thief.BOSS: check((e.role==Thief.ARMORED)==(number>=20),"Armored rematch")
 			types.append(e.kind)
+			roles.append(e.role)
 			e.node.queue_free()
 			a.enemies.erase(e.uid)
-		check(types.has(Thief.SLIME),"slimes from wave two")
+		check(types.size()==a.wave_size(number),"Announced population")
+		if number%10==9:
+			check(types.all(a.airborne),"Only flyers during air raids")
+			continue
+		if number==7: check(a.gate_count()==3 and roles.has(Thief.HUNTER),"All lanes, new tower hunters")
+		if number==8: check(types.count(Thief.SLIME)>types.size()/2 and roles.has(Thief.PAVER),"Slime horde with pavers")
+		if number==6: check(a.Waves.storm(number) and roles.has(Thief.SPRINTER),"Storm sprinters")
+		if number==13: check(roles.has(Thief.ARMORED),"Armored foot soldiers")
+		check(types.has(Thief.SLIME)==(number>=2),"slimes from wave two")
 		check(types.has(Thief.MOLE)==(number>=3),"moles from wave three")
 		check(types.has(Thief.LOGGER)==(number>=3),"loggers from wave three")
 		var gliders=types.count(Thief.GLIDER)
 		check(gliders==int(number==3) if number<4 else gliders>1,"one scout before the gliders")
 		check(types.has(Thief.BALLOON)==(number>=4),"balloons from wave four")
-		check(types.count(Thief.KING)==int(number%5==0),"one king every fifth wave")
-		check(types.count(Thief.BOSS)==int(number==9),"original campaign finale")
+		check(types.filter(a.big_enemy)==bosses.get(mini(30,number),[]),"Boss formation %d"%number)
+	a.wave=1
 
 func splitting():
 	var slime=spawn(Thief.SLIME,a.ground(8,3))
+	a.wave+=1
 	for i in 149: spawn(Thief.RUNNER,a.ground(12,4))
 	a._hit(slime.uid,slime.hp,Vector3.ZERO)
 	check(a.enemies.size()==150 and a.raiders.young.size()==1,"split respects population limit")
 	a.announce(["defeat",slime.uid+1])
 	var drops=a.enemies.values().filter(func(e): return e.kind==Thief.SMALL)
 	check(drops.size()==2 and drops[0].at.distance_to(drops[1].at)>.8,"both children enter")
+	check(drops.all(func(e): return e.wave==slime.wave),"Both queued and instant children keep their mother's wave")
 	for e in a.enemies.values(): a.announce(["defeat",e.uid])
 	check(a.enemies.is_empty() and a.defeats==150,"children only split once")
 
@@ -113,6 +129,17 @@ func pocket():
 		walk(runner,1)
 		if runner.at.length()<6.: break
 	check(a.dirt_revision>revision and runner.at.length()<6.,"dig out between route samples")
+
+func lip():
+	var center=a.ground(-9,6)
+	a.announce(["earth",center+Vector3.DOWN*.65,.89,false])
+	a.rebuild()
+	var edge=center+Vector3.RIGHT*.6
+	check(a._walk_floor(edge)<center.y-1.,"Narrow hole between route samples")
+	var runner=spawn(Thief.RUNNER,edge)
+	walk(runner,12)
+	check(runner.at.y>=center.y-.1,"Stand on the lip instead of falling back into a tunnel")
+	check(a._footing(center,center.y)<center.y-1.,"No footing over the middle of a shaft")
 
 func rebound():
 	var start=a.ground(8,-5)
@@ -173,6 +200,52 @@ func bombers():
 		a.age+=1.4
 		a.raiders.tick()
 
+func specialists():
+	var bank=a.ground(-12,-7)
+	var center=a.ground(-10,-7)
+	a.announce(["earth",center,1.85,false])
+	var hole=a.terrain.height_at(center.x,center.z)
+	var paver=spawn(Thief.RUNNER,bank,Thief.PAVER)
+	paver.node.animate(paver,DT,false)
+	check(paver.node.bundle.visible and hole<center.y-1.,"Paver carries soil")
+	walk(paver,1)
+	paver.node.animate(paver,DT,false)
+	check(paver.stage==1 and not paver.node.bundle.visible,"Paver spends its soil")
+	check(a.terrain.height_at(center.x,center.z)>center.y-.4,"Trench filled with walkable soil")
+	a.announce(["earth",center,1.85,false])
+	paver.skill=0.
+	walk(paver,1)
+	check(a.terrain.height_at(center.x,center.z)<center.y-1.,"Can dig out a causeway")
+	var start=a.ground(8,5)
+	var hunter=spawn(Thief.RUNNER,start,Thief.HUNTER)
+	var target=a.put("besen",a.ground(14,6))
+	a.announce(["boost",target])
+	walk(hunter,1)
+	check(a.raiders.bombs.size()==1 and a.raiders.bombs[0].id==target and a.raiders.bombs[0].damage>26,"Hunter prioritizes the upgraded tower")
+	var elite=spawn(Thief.RUNNER,start,Thief.ARMORED)
+	a._hit(elite.uid,20.,start,target)
+	check(elite.hp>elite.full-10,"Armor resists tower fire")
+	var hp=elite.hp
+	a._hit(elite.uid,20.,start,-1,a.roster[1])
+	check(is_equal_approx(elite.hp,hp-20.),"Player shots bypass armor")
+	var sprinter=spawn(Thief.RUNNER,start,Thief.SPRINTER)
+	a.rebuild()
+	a._claims.clear()
+	walk(elite,1)
+	a._claims.clear()
+	walk(sprinter,1)
+	check(start.distance_to(sprinter.at)>1.5*start.distance_to(elite.at),"Sprinter outruns ordinary infantry")
+	for e in [hunter,sprinter,elite,spawn(Thief.BOSS,start,Thief.ARMORED)]:
+		e.node.animate(e,DT,false)
+	# A glove can send a thief outside the firing radius. A second hit on
+	# its return must not keep it at the very edge of the map indefinitely.
+	a._repel(hunter,Vector3.ZERO,12.5)
+	check(hunter.flight.y==12.5,"A fresh target gets the full uppercut")
+	a.announce(["grounded",hunter.uid,start])
+	a.age+=9.
+	a._repel(hunter,Vector3.ZERO,12.5)
+	check(hunter.flight.y>0. and hunter.flight.y<2.,"A returning thief can advance through repeated hits")
+
 func thrown():
 	a.blood=true
 	a.position.x=340.
@@ -217,10 +290,12 @@ func run():
 	charge()
 	tunnels()
 	pocket()
+	lip()
 	rebound()
 	timber()
 	bombers()
 	await thrown()
+	specialists()
 	a.free()
 	print("RAIDERS failures ",failures)
 	quit(1 if failures else 0)

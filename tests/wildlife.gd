@@ -44,10 +44,11 @@ func run():
 		var aim=a.fruit.target(at,Vector3.DOWN,4.)
 		check(aim and aim.animal and aim.id==id,kind+" in sights")
 		check(not a.fruit.target(at,Vector3.DOWN,.4),kind+" behind cover")
-		p.fill=true
-		a.fruit._seed(1,p,Vector3.DOWN)
-		check(w.positions.has(id) and not p.impact,"fill leaves animals alone")
-		p.fill=false
+		p.slot=1
+		p.tap=Vector3.DOWN
+		a.fruit.fire(1,p)
+		check(w.positions.has(id) and p.tap==Vector3.ZERO,"shovel never fires a saved shot")
+		p.slot=0
 		a.fruit._seed(1,p,Vector3.DOWN)
 		check(not w.positions.has(id) and not w.heads.has(id) and p.impact,kind+" removed on hit")
 		if a.show_visuals:

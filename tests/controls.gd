@@ -282,7 +282,7 @@ func run():
 	await physics_frame
 	var dir=game.camera
 	var middle=root.get_visible_rect().size*.5
-	check(dir.slot==8 and dir.player.slot==8,"apple at start")
+	check(dir.slot==0 and dir.player.slot==0,"pistol at start")
 	key(KEY_ESCAPE)
 	await process_frame
 	await process_frame
@@ -294,7 +294,7 @@ func run():
 	await process_frame
 	await process_frame
 	check(root.title=="Cherries for Knödel" and TranslationServer.get_locale()=="en","English in pause menu")
-	check(tr("Welle %d / 9   ·   ")%3=="Wave 3 / 9   ·   ","formatted HUD in English")
+	check(tr("Welle %d   ·   ")%3=="Wave 3   ·   ","formatted HUD in English")
 	check(tr("Marken %d    ·    %.1f m³ Erde")%[1,0.]=="Tokens 1    ·    0.0 m³ soil","single token in English")
 	await snapshot("settings-en")
 	await check_sound()
@@ -322,17 +322,18 @@ func run():
 	await process_frame
 	await physics_frame
 	check(not game.paused and not dir.active_stroke,"resume without firing")
-	key(KEY_0)
-	check(dir.slot==9 and dir.player.slot==9,"egg on 0")
-	key(KEY_9)
-	check(dir.slot==8,"apple on 9")
-	for i in 6:
+	key(KEY_2)
+	for old in [KEY_0,KEY_8,KEY_9]:
+		key(old)
+		check(dir.slot==1,"unused key leaves shovel selected")
+	var slots=[0,1,3,4,6,5,7]
+	for i in slots.size():
 		key(KEY_1+i,true)
-		check(dir.slot==10+i and dir._action()==13+i,"second row tower shortcut %d"%(i+1))
+		check(dir.slot==slots[i],"shortcut while holding Shift %d"%(i+1))
 	key(KEY_1)
 	check(dir.slot==0,"first tool on 1")
 	click(middle,MOUSE_BUTTON_WHEEL_UP)
-	check(dir.slot==15,"wheel wraps to last tool")
+	check(dir.slot==7,"wheel wraps to last tool")
 	click(middle,MOUSE_BUTTON_WHEEL_DOWN)
 	check(dir.slot==0,"wheel wraps to first tool")
 	pan(18.)
@@ -357,12 +358,13 @@ func run():
 	var p=dir.player
 	var initial=a.dirt_revision
 	check(ui.lineup.text.contains(tr("%d Gegner")%15),"preview includes wave size")
-	for i in [1,2,7,5,4,0,6,8,9,10,11,12,13,14,15,3]:
+	check(ui.tools.size()==7,"one toolbar with seven slots")
+	for i in [1,6,5,4,0,3,2]:
 		check(root.get_visible_rect().encloses(ui.tools[i].get_global_rect()),"fully visible tool %d"%i)
 		click(center(ui.tools[i]))
 		await physics_frame
-		check(dir.slot==i,"tool click %d"%i)
-		if i>=10:
+		check(dir.slot==slots[i],"tool click %d"%i)
+		if i in [2,3,4,5]:
 			check(dir.ghost and dir.ghost.has_node("Rotor"),"preview for tower %d"%i)
 	check(p.gold==140 and a.dirt_revision==initial and a.pit_ready,"no click through toolbar")
 	check(dir.focus.z>4.0,"initial focus on player")
@@ -457,7 +459,7 @@ func run():
 	ui.update(0.)
 	check(ui.help.text.contains(tr("Dach")),"roof at mouse position after changing target")
 	await create_timer(2.6).timeout
-	check(not ui.wave_banner.visible and ui.wave_banner.modulate.a==0. and ui.phase.text.contains("4 / 9"),"only announcement fades")
+	check(not ui.wave_banner.visible and ui.wave_banner.modulate.a==0. and ui.phase.text.contains(tr("Welle %d")%4),"only announcement fades")
 	while a.waiting>0: a._spawn()
 	await process_frame
 	await process_frame
@@ -467,7 +469,7 @@ func run():
 	game._physics_process(1./60)
 	check(not game.building and a.wave==5 and a.waiting==66 and a.enemies.size()==60,"call wave five with wave four still present")
 	check(p.gold==gold+a.ALLOWANCE and not p.ready,"early start awards one build budget and consumes readiness")
-	check(ui.wave_count.text==tr("%d Gegner")%66,"announce only the new enemies")
+	check(ui.wave_count.text.begins_with(tr("%d Gegner")%66) and ui.wave_count.text.contains(tr("Kirschriese")),"announce only the new enemies")
 	key(KEY_6)
 	click(center(ui.mode))
 	check(not dir.overhead and dir.slot==5,"return click preserves selected tool")

@@ -8,17 +8,14 @@ const MINT=Color("b8e4ae")
 const YELLOW=Color("ffd46c")
 const RED=Color("bf2947")
 const PINK=Color("ff9093")
-const ICONS=["pfluecker","graben","erdwall","muehle","gelee","besen","brause","kern","apfel","ei",
-	"bienenstock","eis","chili","box","ventilator","banane"]
-const USAGE=["Diebe und Hindernisse treffen","Ziehen zum Graben · B für Holzstütze · Rechtsklick für Erdwall",
-	"Ziehen zum Formen · Rechtsklick zum Graben","Trifft einzelne Bodendiebe","Bremst Gruppen",
-	"Fängt Deckelsegler ab","Sprengt Krater · Vorsicht bei eigenen Bauten","Ein Riesenkern pro Welle",
-	"∞  Halten für Dauerfeuer · Rechts halten zum Auffüllen mit Erde",
-	"∞  Halten zum Rollen · Platzt bei Feindkontakt und hinterlässt eine Delle",
-	"Ein Schwarm verfolgt Diebe in der Luft und am Boden","Friert einen Dieb im Eisblock ein",
-	"Entzündet Gruppen für drei Sekunden","Schlägt einzelne Diebe weit zurück",
-	"Bläst Gruppen in Schussrichtung fort","Bringt Gruppen auf Bananenschalen ins Rutschen"]
+const ICONS=["kirsche","graben","muehle","gelee","brause","besen","kern"]
+const USAGE=["Links schießen · Rechts ein Ei werfen","Links graben · Rechts aufschütten · B für Holzstütze",
+	"Links graben · Rechts aufschütten · B für Holzstütze","Trifft einzelne Bodendiebe","Bremst Gruppen",
+	"Fängt Deckelsegler ab","Sprengt Krater · Vorsicht bei eigenen Bauten","Ein Riesenkern pro Welle"]
 
+var workshop
+var tower_prompt
+var egg_time
 var main
 var root
 var stack
@@ -117,6 +114,7 @@ func row(parent,gap=10):
 	return line
 
 func reset():
+	workshop=null
 	mute_button=null
 	game_rows=null
 	search_status=null
@@ -159,16 +157,58 @@ func home():
 	search_query=""
 	network_filter="Alle"
 	free_only=false
-	menu("Kirschen\nfür Knödel","Neun Wellen. Eine Schüssel. Ein sehr hungriger Hund.")
-	var solo=row(stack)
-	button(solo,"Solo spielen",main.solo,true).size_flags_horizontal=3
-	button(solo,"Endlos",main.solo.bind(true)).size_flags_horizontal=3
+	menu("Kirschen\nfür Knödel","Wie lange hält Knödels Schüssel?")
+	if main.save_path and main.SaveGame.exists(main.save_path):
+		var save=main.SaveGame.summary(main.save_path)
+		if save:
+			button(stack,tr("Fortsetzen   ·   Welle %d")%save.wave,main.continue_solo,true)
+		else: note("Spielstand konnte nicht geladen werden.")
+		button(stack,"Neue Solopartie",confirm_solo)
+	else:
+		button(stack,"Solo spielen",main.solo,true)
 	button(stack,"Mit KI spielen",main.local_party)
 	button(stack,"Multiplayer",multiplayer_menu)
-	button(stack,"Einstellungen",settings)
+	var options=row(stack)
+	button(options,"Rekorde",records).size_flags_horizontal=3
+	button(options,"Einstellungen",settings).size_flags_horizontal=3
 	var buttons=row(stack)
-	button(buttons,"Steuerung",guide).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button(buttons,"Beenden",main.close_game).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button(buttons,"Steuerung",guide).size_flags_horizontal=3
+	button(buttons,"Beenden",main.close_game).size_flags_horizontal=3
+
+func confirm_solo():
+	menu("Neu anfangen?","Eine neue Solopartie ersetzt deinen Spielstand. Deine Rekorde bleiben erhalten.",535)
+	button(stack,"Zurück",home,true)
+	button(stack,"Spielstand ersetzen",main.solo)
+
+func records(category="Solo"):
+	menu("Rekorde","Deine Bestwerte aus einzelnen Partien",556)
+	var tabs=row(stack)
+	for mode_name in ["Solo","Koop","Teamduell"]:
+		button(tabs,mode_name,records.bind(mode_name),category==mode_name).size_flags_horizontal=3
+	var high=main.records.best(category)
+	if high.is_empty():
+		var blank=label(stack,"Noch keine Welle gespielt",21,MINT)
+		blank.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		blank.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		blank.custom_minimum_size.y=128
+	else:
+		var head=row(stack)
+		label(head,tr("Welle %d")%high.wave,35,YELLOW,true).size_flags_horizontal=3
+		var medal=main.Celebration.title(high.cleared)
+		if medal: label(head,medal,28,YELLOW,true)
+		_record_line("Überlebenszeit",main.records.duration(high.seconds))
+		_record_line("Diebe erwischt",str(high.kills))
+		_record_line("Schaden",str(high.damage))
+		_record_line("Erde ausgehoben","%.1f m³"%high.dug)
+		if high.tower:
+			_record_line("Bester Turm",tr(high.tower))
+			_record_line("Turmschaden",str(high.tower_damage))
+	button(stack,"Zurück",home)
+
+func _record_line(title,value):
+	var line=row(stack)
+	label(line,title,19,MINT).size_flags_horizontal=3
+	label(line,value,20,PAPER,true)
 
 func multiplayer_menu():
 	var header=menu("Spiele finden","",780)
@@ -490,7 +530,7 @@ func volume_control(title,channel):
 func guide():
 	menu("Steuerung","Mit B stützt du eine Höhle ab. Halte die Maustaste für Dauerfeuer oder zum Graben.")
 	stack.add_theme_constant_override("separation",6)
-	for text in ["WASD    Laufen oder Karte bewegen","Leertaste    Springen / Auftauchen","Umschalt    Tauchen","V    Bauansicht  ·  Q / C    Drehen","Mausrad    Werkzeug am Boden","Draufsicht    Rad zoomt · Icon wählt","Leertaste oben    Zur Schüssel","1 – 8    Pflücker, Erde, Türme, Riesenkern","9    Apfelwirbel · Rechts füllt Erde auf","0    Bowling-Eier rollen","Umschalt + 1 – 6    Weitere Türme","G    Festladen  ·  F1 – F3    Bonus","Rechtsklick    Schaufel umdrehen","R / X    Turm verbessern / verkaufen","E    Aufhelfen oder Napf reparieren","F    Team markieren  ·  M    Ton","Enter    Start / bereit  ·  T    Auto","Esc    Menü"]:
+	for text in ["WASD    Laufen oder Karte bewegen","Leertaste    Springen / Auftauchen","Umschalt    Tauchen","V    Bauansicht  ·  Q / C    Drehen","Mausrad    Werkzeug am Boden","Draufsicht    Rad zoomt · Icon wählt","Leertaste oben    Zur Schüssel","1    Pistole · Links schießen, rechts Ei","2    Links graben, rechts aufschütten","3 – 6    Türme bauen","7    Riesenkern rollen","G    Festladen  ·  F1 – F3    Bonus","E    Turm öffnen, aufhelfen, reparieren","Draufsicht    Turm direkt anklicken","F    Team markieren  ·  M    Ton","Enter    Start / bereit  ·  T    Auto","Esc    Menü"]:
 		label(stack,text,17)
 	button(stack,"Zurück",home,true)
 
@@ -561,7 +601,6 @@ func lobby():
 		var opts=row(stack)
 		button(opts,"✓  Koop" if not main.duel else "Koop",func(): main.set_mode(false)).size_flags_horizontal=3
 		button(opts,"✓  Duell" if main.duel else "Duell",func(): main.set_mode(true)).size_flags_horizontal=3
-		button(opts,"✓  Endlos" if main.endless else "Endlos",main.toggle_endless).size_flags_horizontal=3
 		var bots=row(stack,16)
 		button(bots,"  −  ",func(): main.set_bots(-1))
 		var number=label(bots,tr("%d KI-Spieler") % main.bots,19,MINT)
@@ -569,7 +608,7 @@ func lobby():
 		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		button(bots,"  +  ",func(): main.set_bots(1))
-	label(stack,tr("%d / 16 Plätze   ·   %s") % [count+main.bots,tr("Teamduell" if main.duel else "Koop")]+("  ·  "+tr("Endlos") if main.endless else ""),19,YELLOW,true)
+	label(stack,tr("%d / 16 Plätze   ·   %s") % [count+main.bots,tr("Teamduell" if main.duel else "Koop")],19,YELLOW,true)
 	var grid=GridContainer.new()
 	grid.columns=2
 	grid.add_theme_constant_override("h_separation",15)
@@ -670,17 +709,17 @@ func game():
 	var ribbon=row(dock,4)
 	mode=hud_button(ribbon,"",main.camera.toggle,119)
 	for i in ICONS.size():
-		var shortcut=str((i+1)%10) if i<10 else "⇧"+str(i-9)
-		var b=hud_button(ribbon,shortcut,main.camera.select.bind(i),55 if i<10 else 64)
+		var action=main.camera.SHORTCUTS[i]
+		var b=hud_button(ribbon,str(i+1),main.camera.select.bind(action),76)
 		b.icon=load("res://icons/%s.svg"%ICONS[i])
 		b.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		b.expand_icon=true
-		b.add_theme_constant_override("icon_max_width",32)
+		b.add_theme_constant_override("icon_max_width",38)
 		b.add_theme_constant_override("h_separation",2)
 		b.add_theme_font_size_override("font_size",14)
 		b.add_theme_stylebox_override("pressed",style(YELLOW,10,5))
 		b.add_theme_color_override("font_pressed_color",INK)
-		b.accessibility_name=tr(main.mine.TOOLS[i])
+		b.accessibility_name=tr(main.mine.TOOLS[action])
 		tools.append(b)
 	wheel=label(ribbon,"",14,MINT,true)
 	wheel.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -690,12 +729,13 @@ func game():
 	help.add_theme_stylebox_override("normal",style(DARK,11,7))
 	help.grow_horizontal=Control.GROW_DIRECTION_BOTH
 	status=badge(Vector2(.5,0),Vector2(-265,72),Vector2(530,36),"",16,YELLOW)
+	status.grow_horizontal=Control.GROW_DIRECTION_BOTH
 	status.hide()
 	wave_banner=VBoxContainer.new()
 	wave_banner.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	wave_banner.add_theme_constant_override("separation",-4)
 	root.add_child(wave_banner)
-	fill(wave_banner,Vector2(.5,0),Vector2(-180,148),Vector2(360,0))
+	fill(wave_banner,Vector2(.5,0),Vector2(-320,148),Vector2(640,0))
 	wave_title=wave_text(wave_banner,46,YELLOW)
 	wave_count=wave_text(wave_banner,24)
 	wave_banner.hide()
@@ -704,15 +744,35 @@ func game():
 	marker.add_theme_constant_override("outline_size",5)
 	marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	fill(marker,Vector2(.5,.5),Vector2(-16,-20),Vector2(32,40))
+	tower_prompt=wave_text(root,18,YELLOW)
+	fill(tower_prompt,Vector2(.5,.5),Vector2(-216,36),Vector2(432,28))
+	egg_time=wave_text(root,16,YELLOW)
+	fill(egg_time,Vector2(.5,1),Vector2(-96,-151),Vector2(192,28))
 	pick(main.camera.slot)
 
+func inspect_tower(uid):
+	main.camera.cancel_stroke()
+	main.camera.player.move=Vector3.ZERO
+	main.camera.player.jump=false
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	workshop=preload("res://workshop.gd").new()
+	root.add_child(workshop)
+	workshop.setup(self,uid)
+
+func close_workshop():
+	workshop.hide()
+	workshop.queue_free()
+	workshop=null
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if main.camera.overhead else Input.MOUSE_MODE_CAPTURED
+
 func pick(slot):
+	var selected=main.camera.SHORTCUTS.find(1 if slot==2 else slot)
 	for i in tools.size():
 		var b=tools[i]
-		b.add_theme_stylebox_override("normal",style(YELLOW if slot==i else LEAF,10,5))
-		b.add_theme_stylebox_override("hover",style(Color("ffe49d") if slot==i else Color("40776c"),10,5))
-		b.add_theme_color_override("font_color",INK if slot==i else PAPER)
-		b.add_theme_color_override("font_hover_color",INK if slot==i else PAPER)
+		b.add_theme_stylebox_override("normal",style(YELLOW if selected==i else LEAF,10,5))
+		b.add_theme_stylebox_override("hover",style(Color("ffe49d") if selected==i else Color("40776c"),10,5))
+		b.add_theme_color_override("font_color",INK if selected==i else PAPER)
+		b.add_theme_color_override("font_hover_color",INK if selected==i else PAPER)
 
 func note(text):
 	if not is_instance_valid(status): return
@@ -723,6 +783,8 @@ func note(text):
 func announce_wave(number,count):
 	wave_title.text=tr("Welle %d")%number
 	wave_count.text=tr("%d Gegner")%count
+	if main.Waves.special(number):
+		wave_count.text+="   ·   "+tr(main.Waves.title(number))
 	wave_banner.modulate.a=1.
 	wave_banner.show()
 	var tween=wave_banner.create_tween()
@@ -749,36 +811,38 @@ func update(dt):
 	mode.text="V   Zurück" if main.camera.overhead else "V   Draufsicht"
 	wheel.text="Rad   Zoom" if main.camera.overhead else "Rad   Werkzeug"
 	_combat_info(a,p)
-	phase.text=tr("Welle %d   ·   " if a.endless else "Welle %d / 9   ·   ")%a.wave
+	phase.text=tr("Welle %d   ·   ")%a.wave
 	var next=main.available_wave(a)
 	launch.visible=next>0
 	if launch.visible:
 		launch.text="Starten   ↵" if main.building else "Vorziehen   ↵"
 		if main.online: launch.text="✓ Bereit" if p.ready else "Bereit   ↵"
 		launch.disabled=p.ready
-	automatic.visible=main.building or a.endless or a.wave<9
 	automatic.set_pressed_no_signal(main.auto_wave)
 	automatic.text="Auto an   T" if main.auto_wave else "Auto aus   T"
-	lineup.visible=main.building
+	lineup.visible=next>0
 	if main.building:
-		var types=["Löffelfüße","Siebträger & Schleime","Maulwürfe, Holzfäller, ein Segler","Segler & Ballons","Sahneschläger","Luftangriff und Heiler","Alle Typen","Alle Typen","Tante Einmach"]
-		var desc=types[a.wave-1] if a.wave<=9 and not (a.endless and a.wave==9) else "Alle Typen"
-		if a.wave%5==0: desc="Riesenangriff"
-		lineup.text=tr("%d Gegner")%a.wave_size(a.wave)+"  ·  "+tr(desc)
+		lineup.text=tr("%d Gegner")%a.wave_size(a.wave)+"  ·  "+tr(main.Waves.title(a.wave))
 		var approach=["Hohlweg","Dorf","Kirschhang"][a.lane] if a.gate_count()==1 else tr("%d Wege")%a.gate_count()
 		phase.text+=tr("%s   ·   %d s")%[tr(approach),ceili(main.remaining)]
-	else: phase.text+=tr("Diebe übrig  ·  %d")%(a.waiting+a.enemies.size())
-	marker.visible=not main.camera.overhead
-	var hit=slot==8 and p.shooting and p.impact
+	else:
+		phase.text+=tr("Diebe übrig  ·  %d")%(a.waiting+a.enemies.size())
+		if next: lineup.text=tr("Danach   ·   %s")%tr(main.Waves.title(next))
+	if workshop: workshop.refresh(dt)
+	marker.visible=not main.camera.overhead and not workshop
+	egg_time.visible=slot==0 and p.next_egg>a.age and not workshop
+	if egg_time.visible: egg_time.text=tr("Ei in %.1f s")%(ceilf((p.next_egg-a.age)*10.)*.1)
+	tower_prompt.visible=false
+	var hit=slot==0 and p.shooting and p.impact
 	marker.text="×" if hit else "+"
 	marker.modulate=YELLOW if hit else Color.WHITE
 	var hovered=get_viewport().gui_get_hovered_control() if main.camera.overhead else null
-	var index=tools.find(hovered)
-	if index<0: index=slot
+	var icon=tools.find(hovered)
+	var index=main.camera.SHORTCUTS[icon] if icon>=0 else slot
 	var info=tr(a.TOOLS[index])
 	if index==0 and p.worn.z: info=tr(a.fair.TITLES[p.worn.z-1])
 	var affordable=true
-	var tower=a.TOWER_SLOTS.find(index)
+	var tower=a.TOWER_ACTIONS.find(index)
 	if tower>=0:
 		var cost=a.COST[tower]
 		info+=tr("  ·  %d Marken")%cost
@@ -795,14 +859,18 @@ func update(dt):
 	info+="  ·  "+tr(tip)
 	if typeof(main.camera.aim)==TYPE_OBJECT and is_instance_valid(main.camera.aim) and main.camera.aim.has_meta("uid"):
 		var obj=a.props.get(main.camera.aim.get_meta("uid"))
-		if obj and obj.tower>=0 and obj.owner==multiplayer.get_unique_id():
-			var price=a.COST[obj.tower]
-			info=tr("%s  ·  Stufe %d  ·  %d / %d  ·  %sX Verkauf +%d")%[tr(a.TOOLS[a.TOWER_SLOTS[obj.tower]]),obj.level,obj.hp,obj.maxhp,tr("R Verbessern −%d  ·  ")%price if obj.level==1 else "",floori(price*.6*obj.level)]
+		if obj and obj.tower>=0:
+			info=tr("%s  ·  Stufe %d  ·  %d / %d")%[tr(a.Towers.name_of(obj)),obj.level,ceili(obj.hp),obj.maxhp]
+			if obj.owner!=multiplayer.get_unique_id(): info+="  ·  "+tr("Gehört einem Mitspieler")
+			elif main.camera.overhead: info+="  ·  "+tr("Anklicken zum Ausbauen")
+			elif obj.at.distance_to(p.at)<=main.camera.INTERACT_RANGE:
+				tower_prompt.visible=true
+				tower_prompt.text=tr("E   ·   Interagieren")
 		elif obj and slot==0 and obj.has("parts"):
 			var key=a.Structure.nearest(obj,main.camera.ray_at)
-			info=tr("%s  ·  %d / %d  ·  Linksklick zum Herausbrechen")%[tr(a.Structure.NAMES[key[0]]),obj.parts[key].hp,a.Structure.STRENGTH[key[0]]]
+			info=tr("%s  ·  %d / %d  ·  Zum Durchbrechen schießen")%[tr(a.Structure.NAMES[key[0]]),obj.parts[key].hp,a.Structure.STRENGTH[key[0]]]
 		elif obj and slot==0:
-			info=tr("Haltbarkeit %d / %d   ·   Linksklick zum Abbauen")%[obj.hp,obj.maxhp]
+			info=tr("Haltbarkeit %d / %d   ·   Zum Zerstören schießen")%[obj.hp,obj.maxhp]
 	if hovered==life: info="Zur Kirschschüssel  ·  Leertaste"
 	elif hovered==mode: info="Zurück zur Figur  ·  V"
 	elif hovered==automatic:
@@ -835,7 +903,7 @@ func _combat_info(a,p):
 			var title=tr("Kirschriese") if e.kind==10 else tr("Tante Einmach")
 			boss_bar.text=title+("    "+tr("Phase %d")%(1+e.stage) if e.kind==10 else "")+"    %d / %d"%[ceili(e.hp),e.full]
 			break
-	var due=p.next_bonus if a.wave>p.next_bonus else 0
+	var due=p.next_bonus if a.cleared>=p.next_bonus else 0
 	if gift_wave!=due:
 		gift_wave=due
 		for child in gift_row.get_children():
@@ -867,17 +935,35 @@ func menu_pause():
 	if main.online and multiplayer.is_server(): invite_panel()
 	button(stack,"Weiterspielen",main.resume,true)
 	button(stack,"Einstellungen",settings)
-	button(stack,"Zurück zum Hauptmenü",main.leave)
+	if main.can_save():
+		button(stack,"Speichern und zurück",main.save_and_leave)
+		button(stack,"Ohne Speichern verlassen",confirm_leave)
+	else:
+		button(stack,"Zurück zum Hauptmenü",main.leave)
+
+func confirm_leave():
+	menu("Partie verlassen?","Dein letzter Spielstand bleibt erhalten. Der Fortschritt seitdem geht verloren.",532)
+	button(stack,"Weiterspielen",main.resume,true)
+	button(stack,"Ohne Speichern verlassen",main.leave)
 
 func result(title,detail,report):
-	menu(title,detail,505)
+	menu(title,detail,532)
+	var high=main.records.best(main.records.mode)
+	if high:
+		var medal=main.Celebration.title(main.mine.cleared)
+		var heading=tr("Rekord   ·   Welle %d")%high.wave
+		if medal: heading=tr(medal)+"    ·    "+heading
+		label(stack,heading,20,YELLOW,true)
+	var stats=main.mine.roster[multiplayer.get_unique_id()].stats
+	var duration=main.records.duration(floori(main.mine.age-stats.joined))
+	label(stack,tr("%s überlebt   ·   %.1f m³ gegraben")%[duration,stats.dug],17,MINT)
+	label(stack,tr("Du   ·   %d Schaden   ·   %d besiegt")%[roundi(stats.damage),stats.kills],17,PAPER,true)
 	label(stack,tr("Schaden insgesamt    %d")%report[2],21,YELLOW,true)
 	if not report[3].is_empty():
 		label(stack,"Beste Türme nach Schaden",17,MINT,true)
 		for result in report[3]:
-			var i=main.mine.TOWERS.find(result.kind)
 			var line=row(stack)
-			label(line,main.mine.TOOLS[main.mine.TOWER_SLOTS[i]],16,PAPER,true).size_flags_horizontal=3
+			label(line,main.mine.Towers.name_of(result),16,PAPER,true).size_flags_horizontal=3
 			label(line,tr("%d Schaden  ·  %d besiegt")%[roundi(result.damage),result.kills],15,MINT)
 	if multiplayer.is_server():
 		button(stack,"Zurück in den Raum" if main.online else "Revanche",main.replay,true)

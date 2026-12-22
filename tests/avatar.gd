@@ -39,11 +39,44 @@ func run():
 			for tool in arm.get_children():
 				check(tool.visible==(tool.name==Avatar.TOOLS[slot]),"Selected tool follows the hand")
 	p.slot=0
-	a.act(1,0,Vector3.BACK)
-	step(5)
-	for arm in arms: check(arm.rotation.x<-.1,"Picker swings in both views")
-	step(20)
-	for arm in arms: check(is_zero_approx(arm.rotation.x),"Arm returns to rest")
+	for weapon in [0,5,6,7,8]:
+		p.worn.z=weapon
+		Avatar.dress(p.art,p.worn,p.index)
+		var name="Kirsche" if not weapon else a.fair.ITEMS[weapon-1]
+		for fp in [false,true]:
+			p.art.visible=not fp
+			step(1)
+			var gear=view.hands if fp else torso.get_node("Werkzeug")
+			var arm=gear.get_node("HandR")
+			var gun=arm.get_node(name)
+			check(gun.visible,"Weapon visible in each view")
+			var flash=gear.get_node("Funke")
+			for egg in [false,true]:
+				var barrel=gun.get_node(name+("Ei" if egg else "Lauf"))
+				var idle=gun.get_node(name+("Lauf" if egg else "Ei"))
+				var rest=barrel.position
+				var fixed=idle.transform
+				p.yaw+=.27
+				var start=Avatar.fire(p,egg)
+				if not fp: check(is_equal_approx(angle_difference(p.art.rotation.y,p.yaw+PI),0.),"Muzzle follows the new aim")
+				check(start.is_equal_approx(a.to_local(barrel.global_position)),"Shots start at the correct muzzle")
+				step(1)
+				check(arm.rotation.x>0. and barrel.position.z>rest.z and idle.transform==fixed,"Independent recoil")
+				check(flash.visible and flash.global_position.distance_to(barrel.global_position)<.001,"Flash follows muzzle")
+				step(18)
+				check(not flash.visible and barrel.position==rest and is_zero_approx(arm.rotation.x),"Gun returns to rest")
+	# Switching cameras mid-recoil should not replay an old shot on return.
+	Avatar.fire(p,false)
+	step(1)
+	p.art.show()
+	view.update(.016,0,true,false)
+	Avatar.fire(p,true)
+	Avatar.animate(p,.016,a.age)
+	p.art.hide()
+	step(1)
+	check(not view.hands.get_node("Funke").visible and not torso.get_node("Werkzeug/Funke").visible,"Camera switch clears hidden flashes")
+	p.art.show()
+	p.art.rotation.y=0.
 	step(9,Vector3.BACK*7.5)
 	var left=p.art.get_node("Hose/BeinL")
 	var right=p.art.get_node("Hose/BeinR")

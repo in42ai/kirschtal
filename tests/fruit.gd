@@ -67,40 +67,87 @@ func run():
 		aim(a.ground(-3.,4.+i*2.))
 		step(1)
 		release()
+	a.act(1,1,a.ground(-7,6))
+	release()
 	var stored=p.earth
-	p.fill=true
 	var raised=a.ground(3.,8.)
-	aim(raised)
+	a.act(1,2,raised)
 	step(1)
-	check(p.earth<stored and p.earth>=0 and a.ground(3.,8.).y>raised.y+.3,"fill uses the soil budget")
+	check(p.earth<stored and p.earth>=0 and a.ground(3.,8.).y>raised.y+.3,"shovel fill uses the soil budget")
 	release()
 	stored=p.earth
 	p.earth=0.
 	before=a.dirt_revision
-	aim(a.ground(2.,9.))
+	a.act(1,2,a.ground(2.,9.))
 	step(1)
 	check(a.dirt_revision==before,"no free soil")
 	p.earth=stored
 	release()
-	p.fill=false
-	p.slot=9
-	p.trigger=Vector3.BACK
+	check(p.slot==0,"gun is equipped by default")
+	p.alt=true
+	var target=a.ground(0,12.)
+	aim(target)
 	a.announce(["arrive",25,0,a.ground(0,13),48])
 	a.announce(["arrive",26,0,a.ground(1.7,13),48])
-	step(8)
-	check(a.fruit.eggs.size()==1 and a.fruit.eggs[1].body.position.z>7.5,"egg rolls forward")
-	step(20)
+	pulse=p.pulse
+	step(18)
+	var egg=a.fruit.eggs[1].body
+	check(egg.position.z>7.5 and egg.position.y>p.at.y+a.fruit.EYE.y+1.,"egg arcs above the shooter")
+	step(54)
 	check(a.enemies.is_empty() and a.fruit.eggs.is_empty() and a.defeats==3,"contact and area damage")
 	var splats=events.filter(func(e): return e[0]=="splat")
 	if splats.size()==1:
 		var center=splats[0][2]
 		check(center.z>9 and center.z<13 and a.terrain.height_at(center.x,center.z)<center.y-.8,"egg dent at contact")
 	else: check(false,"single contact explosion")
-	step(18)
-	check(a.fruit.serial==2 and a.fruit.eggs.size()==1,"unlimited eggs with cooldown")
+	# Switch weapons and aim over a stone in map view while the secondary trigger is held.
+	p.worn.z=a.fruit.MELON
+	a.put("stein",a.ground(0,9.))
+	await physics_frame
+	target=a.ground(0,16.)
+	aim(target)
+	p.aim_distance=target.distance_to(p.at+a.fruit.EYE)
+	step(48)
+	check(a.fruit.serial==1 and p.pulse==pulse,"shared two-second cooldown with no primary shots")
+	step(1)
+	check(a.fruit.serial==2 and a.fruit.eggs.size()==1,"held secondary trigger fires after cooldown")
 	release()
+	step(80)
+	splats=events.filter(func(e): return e[0]=="splat")
+	check(splats.size()==2 and splats[1][2].distance_to(target)<.6,"map throw lands on target beyond low cover")
 	step(740)
-	check(a.fruit.eggs.is_empty() and a.birds.positions.size()==6,"fuse expires and bird returns")
+	check(a.fruit.eggs.is_empty() and a.birds.positions.size()==6,"no lingering eggs and bird returns")
 	check(p.gold==start and a.pit_ready,"fruit uses neither gold nor cherry pit")
+	gun_checks()
 	print("FRUIT failures ",failures)
 	quit(1 if failures else 0)
+
+func gun_checks():
+	var guns=a.fruit
+	p.alt=false
+	p.aim_distance=0.
+	var eye=p.at+guns.EYE
+	# All rounds encounter the same row. The lemon must stop at the third thief.
+	for i in 4:
+		a.announce(["arrive",60+i,0,eye+Vector3.RIGHT*(2.+2.*i)-Vector3.UP*.94,400])
+	p.worn.z=guns.LEMON
+	guns._seed(1,p,Vector3.RIGHT)
+	for i in 4:
+		check(a.enemies[60+i].hp==(365 if i<3 else 400),"lemon piercing limit")
+	a.birds.positions[0]=eye+Vector3.RIGHT*3.
+	guns._seed(1,p,Vector3.RIGHT)
+	check(a.enemies[60].hp==330 and a.enemies[61].hp==365 and a.birds.away.has(0),"hit thief before bird")
+	p.worn.z=guns.BERRY
+	guns._seed(1,p,Vector3.RIGHT)
+	check(a.enemies[60].slow>1. and a.enemies[61].slow==0.,"sticky berry effect")
+	p.worn.z=guns.MELON
+	var hp=a.enemies[60].hp
+	guns._seed(1,p,Vector3.RIGHT)
+	check(hp-a.enemies[60].hp==7*14,"all seven seeds connect at short range")
+	var pulse=p.pulse
+	p.worn.z=guns.MINIGUN
+	p.trigger=Vector3.RIGHT
+	for i in 60:
+		a.age+=1./60.
+		guns.fire(1,p)
+	check(p.pulse==pulse+20,"minigun cadence")

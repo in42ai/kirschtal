@@ -2,6 +2,11 @@ extends Camera3D
 
 signal command(slot:int,at:Vector3)
 signal selected(slot:int)
+signal inspect_tower(uid:int)
+
+# The shovel uses two terrain actions. The attack and air towers use keys 5 and 6.
+const SHORTCUTS=[0,1,3,4,6,5,7]
+const INTERACT_RANGE=5.
 signal hint(text:String)
 signal diving(wet:bool)
 
@@ -20,7 +25,7 @@ var cursor
 var border
 var path_mesh
 var clock=0.
-var slot=8
+var slot=0
 var tower=-1
 var hands=preload("res://avatar.gd").new()
 var tap=false
@@ -111,7 +116,7 @@ func select(index):
 	if slot==index: return
 	slot=index
 	player.slot=index
-	tower=arena.TOWER_SLOTS.find(slot)
+	tower=arena.TOWER_ACTIONS.find(slot)
 	if ghost: ghost.queue_free()
 	ghost=null
 	if tower>=0:
@@ -149,11 +154,32 @@ func center_bowl():
 	cancel_stroke()
 	focus=Vector3.ZERO
 
+func shortcut():
+	return SHORTCUTS.find(1 if slot==2 else slot)
+
+func aimed_tower():
+	if typeof(aim)!=TYPE_OBJECT or not is_instance_valid(aim): return -1
+	var uid=aim.get_meta("uid",-1)
+	var prop=arena.props.get(uid)
+	if not prop or prop.tower<0: return -1
+	return uid
+
+func _interact():
+	var uid=aimed_tower()
+	if uid<0: return false
+	var obj=arena.props[uid]
+	if obj.at.distance_to(player.at)>(45. if overhead else INTERACT_RANGE):
+		if not overhead: return false
+		hint.emit("Zu weit entfernt")
+	elif obj.owner!=multiplayer.get_unique_id(): hint.emit("Gehört einem Mitspieler")
+	elif player.down<=0: inspect_tower.emit(uid)
+	return true
+
 func _scroll(steps):
 	if overhead:
 		distance=clampf(distance+steps*4.,12.,arena.Terrain.SIZE*.75)
 	else:
-		select(posmod(slot+int(steps),arena.TOOLS.size()))
+		select(SHORTCUTS[posmod(shortcut()+int(steps),SHORTCUTS.size())])
 
 func handle(event):
 	# Keep the preview, held strokes and keyboard actions on the same viewport
@@ -180,16 +206,13 @@ func handle(event):
 		pitch=clampf(pitch-event.relative.y*.0026,-1.47,1.3)
 	if not event.is_pressed() or event.is_echo(): return
 	if event is InputEventKey:
-		if overhead and event.physical_keycode in [KEY_B,KEY_R,KEY_X,KEY_F]: _aim(pointer)
+		if overhead and event.physical_keycode in [KEY_B,KEY_E,KEY_F]: _aim(pointer)
 		match event.physical_keycode:
 			KEY_V,KEY_TAB: toggle()
-			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9:
-				var index=event.physical_keycode-KEY_1
-				select(10+index if event.shift_pressed and index<6 else index)
-			KEY_0: select(9)
-			KEY_E: command.emit(9,player.at)
-			KEY_R: _use(10)
-			KEY_X: _use(11)
+			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7:
+				select(SHORTCUTS[event.physical_keycode-KEY_1])
+			KEY_E:
+				if not _interact(): command.emit(9,player.at)
 			KEY_SPACE:
 				if overhead: center_bowl()
 				else: player.jump=true
@@ -200,35 +223,35 @@ func handle(event):
 			MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN:
 				swipe=0.
 				_scroll(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
-			MOUSE_BUTTON_LEFT:
-				if slot in [8,9]:
-					_press(false)
+			MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT:
+				var right=event.button_index==MOUSE_BUTTON_RIGHT
+				if overhead:
+					_aim(pointer)
+					if not right and _interact(): return
+				if slot==0:
+					player.alt=right
+					active_stroke=true
+					tap=true
 					return
-				if overhead: _aim(pointer)
+				if slot in [1,2]:
+					var action=2 if right else 1
+					if slot!=action:
+						select(action)
+						_aim(pointer if overhead else get_viewport().get_visible_rect().size*.5)
+				elif right:
+					select(0)
+					return
 				active_stroke=true
-				_use(_action())
+				_use(slot)
 				held=.28
 			MOUSE_BUTTON_MIDDLE:
 				if overhead: _aim(pointer)
 				_use(8)
-			MOUSE_BUTTON_RIGHT:
-				if slot==8: _press(true)
-				elif slot==1 or slot==2: select(3-slot)
-				else: select(0)
-
-func _press(fill):
-	if overhead and get_viewport().gui_get_hovered_control()!=null: return
-	player.fill=fill
-	active_stroke=true
-	tap=true
-
-func _action():
-	return arena.TOWER_ACTIONS[tower] if tower>=0 else slot
 
 func _use(index):
 	if overhead and get_viewport().gui_get_hovered_control()!=null: return
 	if aim!=null:
-		if index==_action() and error: hint.emit(error)
+		if index==slot and error: hint.emit(error)
 		else: command.emit(index,ray_at)
 
 func update(dt):
@@ -265,21 +288,27 @@ func update(dt):
 		bubbles.position=position-transform.basis.z-Vector3.UP*1.35
 	_aim(pointer if overhead else get_viewport().get_visible_rect().size*.5)
 	held-=dt
-	var button=MOUSE_BUTTON_RIGHT if slot==8 and player.fill else MOUSE_BUTTON_LEFT
-	if not tap and not Input.is_mouse_button_pressed(button): active_stroke=false
+	var button=MOUSE_BUTTON_RIGHT if slot==2 or (slot==0 and player.alt) else MOUSE_BUTTON_LEFT
+	if active_stroke and not tap and not Input.is_mouse_button_pressed(button):
+		if slot==0 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT if player.alt else MOUSE_BUTTON_RIGHT):
+			player.alt=not player.alt
+		else: active_stroke=false
 	tap=false
 	player.trigger=Vector3.ZERO
-	if slot in [8,9] and active_stroke and player.down<=0:
+	if slot==0 and active_stroke and player.down<=0:
 		if overhead:
 			if aim!=null:
-				player.trigger=(player.at+arena.fruit.EYE).direction_to(ray_at)
+				var offset=ray_at-player.at-arena.fruit.EYE
+				player.aim_distance=offset.length()
+				player.trigger=offset.normalized()
 				player.yaw=atan2(-player.trigger.x,-player.trigger.z)
 		else:
+			player.aim_distance=0.
 			player.trigger=-transform.basis.z
 	hands.update(dt,slot,overhead,player.shooting)
-	if held<=0 and slot<3 and active_stroke:
+	if held<=0 and slot in [1,2] and active_stroke:
 		_use(slot)
-		held=.26 if slot else .38
+		held=.26
 	preview_time-=dt
 	if overhead and preview_time<=0:
 		preview_time=.16
@@ -326,40 +355,36 @@ func _aim(pixel):
 			skip.append(hit.collider.get_rid())
 			query.exclude=skip
 			hit=world.intersect_ray(query)
-	var length=reach if overhead else 20.
+	var length=reach
 	if hit:
 		ray_at=arena.to_local(hit.position)
 		length=minf(length,start.distance_to(hit.position))
 		aim=hit.collider
-	if slot==0:
-		for e in arena.enemies.values():
-			var center=e.at+Vector3.UP
-			var relative=arena.to_global(center)-start
-			var d=relative.dot(ray)
-			if d>0 and d<length and (relative-d*ray).length()<.97 and player.at.distance_to(center)<=20.:
-				length=d
-				ray_at=center
-				aim=e
-	if slot in [8,9] and overhead:
+	if slot==0 and overhead:
 		var picked=arena.fruit.target(arena.to_local(start),ray,length)
 		if picked:
 			ray_at=picked.center
 			aim=picked
 	if aim!=null and (slot in [1,2,7] or tower>=0):
-		error=arena.can_build(multiplayer.get_unique_id(),_action(),ray_at)
+		error=arena.can_build(multiplayer.get_unique_id(),slot,ray_at)
 	if slot==1 and aim!=null:
 		if arena.props.has(arena.bridge_id) and (ray_at.distance_to(Vector3(9,9,-30))<arena.DIG or ray_at.distance_to(Vector3(-9,9,-30))<arena.DIG):
 			foundation=true
 		for p in arena.props.values():
 			if p.at.distance_squared_to(ray_at)<arena.DIG*arena.DIG: foundation=true
+	if overhead and aimed_tower()>=0:
+		if ghost: ghost.hide()
+		cursor.hide()
+		border.hide()
+		return
 	if ghost:
 		ghost.visible=aim!=null and error==""
 		ghost.position=ray_at
-	cursor.visible=aim!=null and slot>0 and (slot not in [8,9] or overhead)
+	cursor.visible=aim!=null and (slot>0 or overhead)
 	border.visible=cursor.visible and tower>=0
 	if cursor.visible:
 		cursor.position=ray_at
-		var radius={1:arena.DIG,2:arena.MOUND,7:.76,8:.35,9:.44}.get(slot,1.1)
+		var radius={0:.24,1:arena.DIG,2:arena.MOUND,7:.76}.get(slot,1.1)
 		cursor.scale=Vector3.ONE*radius
 		cursor.material_override.albedo_color=Color(arena.MINT if error=="" else arena.CHERRY,.42)
 		if border.visible:

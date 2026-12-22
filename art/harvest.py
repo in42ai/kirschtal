@@ -2,8 +2,10 @@
 from math import cos, sin, pi
 from random import Random
 
-from forms import (Part, angles, radial, V, Y, Z, OAK, HONEY, BARK, WOOD,
-                   INK, RED, IVORY, LEAF, GOLD, RUBY, BRASS, TIN, SILVER, NAVY)
+from launchers import weapons
+
+from forms import (Part, angles, radial, V, Z, OAK, HONEY, BARK, WOOD,
+                   INK, IVORY, LEAF, GOLD, BRASS, TIN, SILVER, NAVY)
 
 TEAL = "259a92"
 FRONT = (pi/2,0,0)
@@ -11,7 +13,6 @@ FRONT = (pi/2,0,0)
 
 def bowlingei():
     p = Part("Schale")
-    # Keep the contact point centred as the egg rolls.
     p.ball((0,0,0),(.5,.5,.58),IVORY,24)
     rng = Random(485)
     for i in range(56):
@@ -51,22 +52,11 @@ def hand(s):
 def ernte():
     hand(-1)
     hand(1)
-    picker = Part("Pfluecker")
     start = V((.352,.468,-.278))
-    from fair import weapons
     weapons(start)
     def stick(p):
         p.rod(start+V((-.061,-.12,-.231)),start+V((.065,.11,.271)),.033,WOOD,10)
         p.rod((.386,.53,-.147),(.415,.578,-.011),.046,BRASS,10)
-    stick(picker)
-    center = V((.415,.578,-.022))
-    for a in angles(6):
-        vec = radial(a)
-        picker.path([center+vec*.032,center+vec*.117+Z*.069,
-                     center+vec*.128+Z*.166,center+vec*.103+Z*.218],.013,TIN,6)
-        picker.ball(center+vec*.103+Z*.218,.018,GOLD,8)
-    picker.ring(center+Z*.127,.122,.022,RED,12)
-    picker.leaf(center+Z*.004,center+V((-.177,-.073,.093)),.048,LEAF)
     shovel = Part("Spaten")
     stick(shovel)
     shovel.strips([[(.415,.578,-.045)]]+
@@ -88,33 +78,3 @@ def ernte():
         pit.path([V((.359,.515,-.091))+radial(a)*.169*cos(t)+Z*.189*sin(t)
                   for t in (-1.4,-.9,-.45,0,.45,.9,1.4)],.009,OAK)
     pit.leaf((.368,.507,.088),(.229,.409,.166),.055,LEAF)
-    # A hand-cranked cider mill with a pinwheel of apple slices.
-    press = Part("Presse")
-    press.path([(.359,.476,-.402),(.359,.48,-.205),(.341,.62,-.165)],.059,TEAL,10)
-    press.ball((.332,.688,-.168),(.226,.246,.197),RED,16,power=.78)
-    press.ring((.332,.721,-.168),.218,.023,GOLD,20,FRONT)
-    press.ring((.332,.587,-.168),.215,.024,RUBY,20,FRONT)
-    cut = V((.332,.91,-.168))
-    press.ring(cut,.142,.017,RED,16,FRONT)
-    press.ball(cut,(.14,.033,.14),IVORY,16)
-    for a in angles(5):
-        direction = V((cos(a),0,sin(a)))
-        press.ball(cut+Y*.03+direction*.069,(.033,.013,.017),BARK,8,(0,-a,0))
-    press.lathe((.352,.56,-.05),[(.092,0),(.139,.061),(.144,.096)],BRASS,14)
-    press.ring((.352,.56,.046),.139,.014,GOLD)
-    for x,y,z in [(.4,.543,.089),(.293,.561,.074),(.354,.534,.175)]:
-        press.ball((x,y,z),(.078,.078,.073),RED,12,power=.8)
-        press.rod((x,y,z+.055),(x+.011,y,z+.112),.009,BARK)
-        press.leaf((x,y,z+.081),(x-.068,y-.055,z+.107),.031,LEAF)
-    pivot = V((.332,.418,-.171))
-    wheel = Part("Wirbel",pivot,press)
-    wheel.ring(pivot,.154,.018,GOLD,18,FRONT)
-    for i,a in enumerate(angles(6)):
-        v = V((cos(a),0,sin(a)))
-        rot = (0,-a,0)
-        wheel.ball(pivot+v*.132,(.107,.046,.069),RED if i%2 else "91cb34",12,rot)
-        wheel.ball(pivot+v*.127-Y*.021,(.096,.036,.059),IVORY,12,rot)
-        wheel.ball(pivot+v*.151-Y*.055,(.029,.009,.014),BARK,8,rot)
-    wheel.ball(pivot-Y*.034,(.074,.039,.074),TEAL,12)
-    wheel.ring(pivot-Y*.051,.063,.011,GOLD,12,FRONT)
-    wheel.ball(pivot-Y*.068,.029,GOLD)

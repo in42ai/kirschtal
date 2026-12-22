@@ -16,12 +16,42 @@ const MUZZLES=[
 	Vector3(0,2.381,-.424), # Sling
 ]
 
+# Rebuild from the current tier, also used for previews and late joins.
+static func evolve(arena,p):
+	p.art.scale=Vector3.ONE*[1.,1.16,1.18,1.22,1.26][p.level-1]
+	if not arena.show_visuals: return
+	for child in p.art.get_children(): child.free()
+	p.erase("shot_time")
+	p.art.add_child(arena.model(p.kind))
+	p.rotor=p.art.find_child("Rotor",true,false)
+	arena.weather.illuminate(p)
+	if p.level<2: return
+	var parts=arena.model("ausbau")
+	_mount(parts,"Panzer",p.art)
+	if p.level>=4: _mount(parts,"Triebwerk",p.art)
+	if p.level==5: _mount(parts,"Krone",p.art)
+	if p.branch==1 and p.base==0:
+		p.rotor.get_node("Muehlrad").hide()
+		_mount(parts,"Trommel",p.rotor)
+	if p.branch==1 and p.base==3:
+		_mount(parts,"Granate",p.rotor)
+	parts.free()
+
+static func _mount(parts,name,parent):
+	var part=parts.get_node(name)
+	part.owner=null
+	part.reparent(parent,false)
+
 static func _yaw(tower,aim:Vector3) -> float:
 	var direction=aim-tower.at
 	return atan2(direction.x,direction.z)
 
 static func muzzle(tower,aim:Vector3) -> Vector3:
-	return tower.at+MUZZLES[tower.tower].rotated(Vector3.UP,_yaw(tower,aim))*tower.art.scale.x
+	var tip=MUZZLES[tower.tower]
+	if tower.branch==1:
+		if tower.base==0: tip.z=1.52
+		if tower.base==3: tip.z=1.51
+	return tower.at+tip.rotated(Vector3.UP,_yaw(tower,aim))*tower.art.scale.x
 
 static func fire(tower,aim:Vector3):
 	tower.aim_from=tower.rotor.rotation.y
@@ -44,9 +74,18 @@ static func idle(tower,dt,age):
 		bob*=smoothstep(0.,.12,absf(t))
 		if t>=0.: loaded=smoothstep(.15,.25,t)
 		if t>=.25: tower.erase("shot_time")
+	if tower.level==5:
+		var crown=tower.art.get_node("Krone")
+		crown.rotate_y(dt*(1.9+5.*kick))
+		crown.position.y=3.23+.085*sin(3.*age)+.16*kick
 	match tower.tower:
 		0:
-			rotor.get_node("Muehlrad").rotate_z(dt*(2.6+10.*kick))
+			if tower.branch==1:
+				var drum=rotor.get_node("Trommel")
+				drum.rotate_z(dt*(1.+17.*kick))
+				drum.position.z=.83-.13*kick
+			else:
+				rotor.get_node("Muehlrad").rotate_z(dt*(2.6+10.*kick))
 			rotor.rotation.x=-.1*kick
 		1:
 			rotor.rotation.z=.025*sin(age*4.+tower.at.x)+.14*kick
@@ -56,6 +95,8 @@ static func idle(tower,dt,age):
 			rotor.position.y=1.091-.18*kick
 		3:
 			rotor.rotation.x=-.27*kick
+			if tower.branch==1:
+				rotor.get_node("Granate").position.z=.93-.16*kick
 		4:
 			var bees=rotor.get_node("Wache")
 			bees.rotate_y(dt*(2.5+5.*kick))

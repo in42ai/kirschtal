@@ -2,6 +2,7 @@ extends PanelContainer
 ## Interactive fitting room. The viewport shares meshes, never live player nodes.
 const Fair=preload("res://fair.gd")
 const Avatar=preload("res://avatar.gd")
+const GUN_HINTS=["Schnelles Dauerfeuer","Sieben Kerne pro Schuss","Durchschlägt bis zu drei Diebe","Bremst getroffene Diebe"]
 var ui
 var hero
 var player
@@ -30,7 +31,7 @@ func setup(view):
 	coins.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var content=ui.row(column,25)
 	var stage=SubViewportContainer.new()
-	stage.custom_minimum_size=Vector2(268,377)
+	stage.custom_minimum_size=Vector2(424,460)
 	stage.stretch=true
 	content.add_child(stage)
 	_preview(stage)
@@ -38,17 +39,18 @@ func setup(view):
 	content.add_child(categories)
 	categories.add_theme_constant_override("separation",7)
 	for i in Fair.ITEMS.size():
-		if i%2==0:
-			ui.label(categories,["Hüte","Kostüme","Waffen für Platz 1"][i/2],16,ui.MINT,true)
+		if i in [0,2,4]:
+			ui.label(categories,["Hüte","Kostüme","Pistolen   ·   Rechtsklick wirft ein Ei"][i/2],16,ui.MINT,true)
 		var line=ui.row(categories,20)
 		var names=VBoxContainer.new()
 		line.add_child(names)
-		names.custom_minimum_size.x=204
+		names.custom_minimum_size.x=280
 		ui.label(names,Fair.TITLES[i],18,ui.PAPER,true)
 		if i>=4:
-			ui.label(names,"60 Schaden + Klebeeffekt" if i==4 else "68 Schaden + Rückstoß",14,ui.MINT)
+			ui.label(names,GUN_HINTS[i-4],14,ui.MINT)
 		var button=ui.button(line,"",_buy.bind(i))
 		button.focus_mode=Control.FOCUS_NONE
+		button.mouse_filter=Control.MOUSE_FILTER_PASS
 		button.custom_minimum_size=Vector2(160,42)
 		button.add_theme_font_size_override("font_size",16)
 		line.mouse_entered.connect(_try_on.bind(i))
@@ -68,7 +70,7 @@ func _preview(stage):
 	var eye=Camera3D.new()
 	viewport.add_child(eye)
 	eye.fov=38.
-	eye.position=Vector3(0,1.51,3.98)
+	eye.position=Vector3(0,1.51,4.2)
 	eye.look_at(Vector3(0,.94,0))
 	for side in [1,-1]:
 		var sun=DirectionalLight3D.new()
@@ -100,10 +102,11 @@ func _buy(item):
 
 func refresh(dt):
 	time+=dt
-	hero.rotation.y=-.14+.52*sin(time*1.35)
+	var turn=.94+.2*sin(time*1.35) if hover>=4 else -.12+.41*sin(time*1.35)
+	hero.rotation.y=lerp_angle(hero.rotation.y,turn,minf(1.,dt*10.))
 	hero.get_node("Oberkoerper").position.y=Avatar.WAIST+.012*sin(time*3.)
 	var worn=player.worn
-	if hover>=0: worn[hover/2]=hover+1
+	if hover>=0: worn[Fair.category(hover)]=hover+1
 	if fitted!=worn:
 		fitted=worn
 		Avatar.dress(hero,worn,player.index)
@@ -112,5 +115,7 @@ func refresh(dt):
 	for i in actions.size():
 		var own=bool(player.owned & (1<<i))
 		actions[i].disabled=not own and player.gold<Fair.PRICE[i]
-		var active=player.worn[i/2]==i+1
-		actions[i].text=tr("Ablegen" if active else "Anlegen") if own else tr("%d Marken")%Fair.PRICE[i]
+		var active=player.worn[Fair.category(i)]==i+1
+		if not own: actions[i].text=tr("%d Marken")%Fair.PRICE[i]
+		elif active: actions[i].text=tr("Zur Kirschpistole" if i>=4 else "Ablegen")
+		else: actions[i].text=tr("Anlegen")
