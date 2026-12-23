@@ -47,7 +47,8 @@ func run():
 	var wall="W_S_0_1"
 	var at=center(house,wall)
 	var player=a.roster[1]
-	player.body.position=house.at+Vector3(0,0,7)
+	var out=house.body.basis.z
+	player.body.position=house.at+out*7.
 	await advance(3)
 	var original=house.parts.size()
 	for i in 4:
@@ -64,7 +65,7 @@ func run():
 	var pos=a.debris.moving[wall_id].body.position
 	await advance(16)
 	check(pos.distance_to(a.debris.moving[wall_id].body.position)>.35,"wall moves under Jolt")
-	var ray=PhysicsRayQueryParameters3D.create(a.to_global(at+Vector3.BACK*1.6),a.to_global(at+Vector3.FORWARD*1.6),1)
+	var ray=PhysicsRayQueryParameters3D.create(a.to_global(at+out*1.6),a.to_global(at-out*1.6),1)
 	check(root.world_3d.direct_space_state.intersect_ray(ray).is_empty(),"walkable opening")
 	var roof=center(house,"D_0")
 	a._crater(roof,.55)
@@ -126,13 +127,13 @@ func run():
 	a._damage(tower,210,where)
 	check(a.debris.moving.has(start) and copy.debris.moving.has(start+1),"separate tower plinth and rotor")
 	var bridge=a.props[a.bridge_id]
-	var deck=Vector3(3,9,-30)
-	a._damage(a.bridge_id,40,center(bridge,"R_11_1"))
-	check(a.bridge_at(deck) and not bridge.parts.has("R_11_1"),"only parapet lost")
+	var deck=Vector3(-3,9,-68)
+	a._damage(a.bridge_id,40,center(bridge,"R_15_1"))
+	check(a.bridge_at(deck) and not bridge.parts.has("R_15_1"),"only parapet lost")
 	a._damage(a.bridge_id,120,deck)
-	check(not a.bridge_at(deck) and a.bridge_at(Vector3(-3,9,-30)),"partial deck loss")
-	check(not bridge.parts.has("R_11_-1") and copy.bridge_sections==a.bridge_sections,"unsupported parapet and shared mask")
-	a._damage(a.bridge_id,120,Vector3(0,9,-30))
+	check(not a.bridge_at(deck) and a.bridge_at(Vector3(-9,9,-68)),"partial deck loss")
+	check(not bridge.parts.has("R_15_-1") and copy.bridge_sections==a.bridge_sections,"unsupported parapet and shared mask")
+	a._damage(a.bridge_id,120,Vector3(-6,9,-68))
 	check(not a.props.has(a.bridge_id),"keystone collapse")
 	await advance(570)
 	check(a.debris.moving.is_empty(),"bridge settled")

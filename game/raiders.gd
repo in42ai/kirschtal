@@ -16,38 +16,55 @@ func drop(bomb):
 	bombs.append(bomb)
 	if not arena.show_visuals: return
 	var target=bomb.to
-	var shell=arena.ball(arena,bomb.from,.32,arena.CHERRY)
-	arena.ball(shell,Vector3(-.12,.18,.208),.067,arena.CREAM)
-	var stem=arena.box(shell,Vector3(.028,.38,0),Vector3(.065,.19,.065),Color("664524"))
-	stem.rotation.z=-.42
-	var leaf=arena.ball(shell,Vector3(.139,.458,0),.122,Color("79ab34"))
-	leaf.scale=Vector3(1.,.32,.68)
-	var ring=MeshInstance3D.new()
-	ring.mesh=TorusMesh.new()
-	ring.mesh.inner_radius=1.1
-	ring.mesh.outer_radius=1.26
-	ring.material_override=arena.material(arena.HONEY)
-	ring.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	var shell=arena.model("kirschbombe")
+	arena.add_child(shell)
+	var lead=Vector3.ZERO
+	var size=1.
+	var thrower=_thrower(bomb.from)
+	if thrower and thrower.kind in [arena.Thieves.KING,arena.Thieves.BALLOON]:
+		lead=arena.to_local(thrower.node.release())-bomb.from
+		size=1.17 if thrower.kind==arena.Thieves.KING else .56
+	shell.position=bomb.from+lead
+	shell.scale=Vector3.ONE*size
+	var ring=arena.model("zielring")
 	arena.add_child(ring)
 	ring.position=target+Vector3.UP*.1
-	cherries.append([shell,ring])
+	ring.get_child(0).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cherries.append([shell,ring,lead,size])
 	if arena.local_side: arena.sound.emit("pfiff")
+
+# The record of a throw names no thrower, so whoever stands at its origin opens
+# the hand. The bomb leaves from there and eases onto the shared trajectory.
+func _thrower(from:Vector3):
+	var thrower
+	var best=2.25
+	for e in arena.enemies.values():
+		if e.kind not in [arena.Thieves.KING,arena.Thieves.BALLOON] and e.role!=arena.Thieves.HUNTER: continue
+		var gap=Vector2(e.at.x-from.x,e.at.z-from.z).length_squared()
+		if gap<best:
+			best=gap
+			thrower=e
+	return thrower
 
 func tick():
 	if dust and not puffs.is_empty(): _dust()
+	if dirt and not clods.is_empty(): _dirt()
 	for i in range(bombs.size()-1,-1,-1):
 		var bomb=bombs[i]
 		var t=clampf((arena.age-bomb.start)/1.3,0.,1.)
 		if arena.show_visuals:
 			var shell=cherries[i][0]
 			var ring=cherries[i][1]
-			shell.position=bomb.from.lerp(bomb.to,t)+Vector3.UP*9.*t*(1.-t)
-			shell.rotation.z=t*TAU
+			shell.position=bomb.from.lerp(bomb.to,t)+Vector3.UP*9.*t*(1.-t)+cherries[i][2]*(1.-t)*(1.-t)
+			# Spins up from the upright pose it had in the hand.
+			shell.basis=Basis.from_euler(Vector3(t*TAU*1.5,0,.5*minf(1.,t*4.))).scaled(Vector3.ONE*lerpf(cherries[i][3],1.,minf(1.,t*2.5)))
 			ring.scale=Vector3.ONE*(1.-t*.5+.09*sin(t*24.))
+			ring.rotation.y=t*2.2
 			if t==1.:
 				shell.queue_free()
 				ring.queue_free()
 				cherries.remove_at(i)
+				splash(bomb.to,1.35)
 		if t<1.: continue
 		bombs.remove_at(i)
 		if not arena.is_host: continue
@@ -71,6 +88,81 @@ func rebuild():
 	arena.routes.set_walkways(walkways)
 	arena.routes_dirty=true
 
+# Two bearers and a row of crosspieces that roll into place one by one.
+func lay(deck:Node3D,length:float):
+	var kit=arena.model("steg")
+	deck.add_child(kit)
+	kit.get_node("Traeger").scale.z=length
+	var plank=kit.get_node("Querholz")
+	plank.hide()
+	var count=roundi(length/.29)
+	var row=_swarm(plank.mesh,count,deck)
+	for i in count:
+		var turn=Basis(Vector3.UP,(PI if i*7%3==1 else 0.)+.05*sin(i*2.7))
+		row.multimesh.set_instance_transform(i,Transform3D(turn,Vector3(.04*sin(i*4.1),.012*sin(i*3.3)-.012,(i+.5)/count*length-length*.5)))
+	deck.create_tween().tween_property(row.multimesh,"visible_instance_count",count,.06*count).from(0)
+
+func _swarm(mesh:Mesh,count:int,parent:Node3D):
+	var item=MultiMeshInstance3D.new()
+	item.multimesh=MultiMesh.new()
+	item.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+	item.multimesh.mesh=mesh
+	item.multimesh.instance_count=count
+	item.multimesh.visible_instance_count=0
+	parent.add_child(item)
+	return item
+
+# A crown of jam leaps up, runs outwards and collapses.
+func splash(at:Vector3,radius:float,wait:=0.):
+	var crown=arena.model("welle")
+	arena.add_child(crown)
+	crown.position=at+Vector3.UP*.04
+	crown.rotation.y=at.x+at.z
+	crown.scale=Vector3.ONE*.01
+	crown.get_child(0).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tween=crown.create_tween()
+	tween.tween_interval(wait)
+	tween.tween_property(crown,"scale",Vector3(.8,1.15,.8)*radius,.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(crown,"scale",Vector3(1.,.8,1.)*radius,.16)
+	tween.tween_property(crown,"scale",Vector3(1.12,.01,1.12)*radius,.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(crown.queue_free)
+
+# The sugar shock of a furious king: two waves and the lawn he stood on.
+func shock(at:Vector3):
+	splash(at,3.8)
+	splash(at,2.3,.12)
+	for i in 5: fling(at+Vector3.RIGHT.rotated(Vector3.UP,i*1.26)*1.4,1.7)
+
+# Clods fly on a fixed arc, so one draw shows all of them without any physics.
+var dirt:MultiMeshInstance3D
+var clods=[]
+const MAX_CLODS=128
+
+func fling(at:Vector3,power:float):
+	if not dirt:
+		dirt=_swarm(_mesh("scholle"),MAX_CLODS,arena)
+	if clods.size()<MAX_CLODS/4: clods.append([at,power,arena.age,at.x*7.3+at.z*3.1+arena.age*9.])
+
+func _dirt():
+	var index=0
+	while clods.size() and arena.age-clods[0][2]>.8: clods.pop_front()
+	for clod in clods:
+		var t=arena.age-clod[2]
+		for i in 4:
+			var heading=clod[3]+i*2.1
+			var speed=Vector3(cos(heading),2.1+.5*sin(heading*3.),sin(heading))*clod[1]*(1.3+.35*i)
+			var size=(.07+.028*i)*clod[1]*smoothstep(.8,.55,t)
+			var turn=Basis.from_euler(Vector3(t*(7.+i),heading,t*5.)).scaled(Vector3.ONE*size)
+			dirt.multimesh.set_instance_transform(index,Transform3D(turn,clod[0]+speed*t+Vector3.DOWN*8.5*t*t))
+			index+=1
+	dirt.multimesh.visible_instance_count=index
+
+func _mesh(kind:String) -> Mesh:
+	var kit=arena.model(kind)
+	var mesh=kit.get_child(0).mesh
+	kit.free()
+	return mesh
+
 # One draw for the whole column of marching thieves. Each step stirs up two
 # puffs that drift away from the boot before they shrink into the grass.
 var dust:MultiMeshInstance3D
@@ -80,18 +172,8 @@ const MAX_DUST=240
 func step(at:Vector3):
 	if not arena.show_visuals: return
 	if not dust:
-		dust=MultiMeshInstance3D.new()
-		dust.multimesh=MultiMesh.new()
-		dust.multimesh.transform_format=MultiMesh.TRANSFORM_3D
-		dust.multimesh.instance_count=MAX_DUST
-		dust.multimesh.visible_instance_count=0
-		var shape=SphereMesh.new()
-		shape.radial_segments=6
-		shape.rings=2
-		shape.material=arena.material(Color("ebca94b9"))
-		dust.multimesh.mesh=shape
+		dust=_swarm(_mesh("staub"),MAX_DUST,arena)
 		dust.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		arena.add_child(dust)
 	if puffs.size()<MAX_DUST/2: puffs.append(Vector4(at.x,at.y,at.z,arena.age))
 
 func _dust():
@@ -102,7 +184,7 @@ func _dust():
 		for side in [-1,1]:
 			var r=(1.-t)*(.18+.64*t)*(.93+.19*side)
 			var pos=Vector3(puff.x+side*.19*t,puff.y+.04+t*(.24+.085*side),puff.z-.05*side)
-			dust.multimesh.set_instance_transform(index,Transform3D(Basis().scaled(Vector3(r*1.5,r,r)),pos))
+			dust.multimesh.set_instance_transform(index,Transform3D(Basis(Vector3.UP,puff.x*5.+side).scaled(Vector3(r*.72,r*.52,r*.52)),pos))
 			index+=1
 	dust.multimesh.visible_instance_count=index
 

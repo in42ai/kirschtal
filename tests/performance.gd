@@ -16,7 +16,7 @@ func run():
 	var dir=game.camera
 	dir.toggle()
 	dir.distance=65
-	dir.focus=Vector3(0,0,-12)
+	dir.focus=Vector3(0,0,-34)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=1234
 	for i in 150:
@@ -35,7 +35,7 @@ func run():
 			a.announce(["defeat",150])
 		if frame==135:
 			# Fully break the arch while the 150 enemies and both roads are visible.
-			a._damage(a.bridge_id,120,Vector3(0,9,-30))
+			a._damage(a.bridge_id,120,a.Map.BRIDGE)
 			print("COLLAPSE ",a.debris.moving.size()," bridge fragments")
 		if frame%15==0:
 			var begin=Time.get_ticks_usec()

@@ -8,9 +8,9 @@ in42 GmbH · [Impressum / Legal notice](https://in42ai.github.io/kirschtal/impre
 
 Dig trenches, build towers and keep endless waves of jam thieves away from a bulldog’s picnic. Play solo, with AI, in co-op or in two teams of up to eight. Switch between first person and the overhead building view with **V**.
 
-Press **1** to equip your gun. Left-click to shoot and right-click to lob an explosive egg. With the shovel on **2**, hold left to dig or right to build a bank. Use **3–6** to place a tower. Aim at it and press **E** or click it in the overhead view to upgrade, repair or sell it. Each tower has five levels and a choice of two specializations at level three.
+Press **1** to equip your gun. Left-click to shoot and right-click to lob an explosive egg. With the shovel on **2**, hold left to dig or right to build a bank. Solid bedrock lies about 21 metres below the bowl. Use **3–6** to place a tower. Aim at it and press **E** or click it in the overhead view to upgrade, repair or sell it. Each tower has five levels and a choice of two specializations at level three.
 
-All games are endless. In a duel, the last bowl standing wins. Clear a boss wave every five waves to earn a choice of rewards with **F1–F3**. Press **G** for the fair shop. Dig at a sparkling gold X for 30 tokens. Solo games save before each build phase and you can save mid-wave from the pause menu. Use **Continue** to pick up where you left off.
+All games are endless. In a duel, the last bowl standing wins. Clear a boss wave every five waves to earn a choice of rewards with **F1–F3**. Press **G** for the fair shop. Dig at a sparkling gold X for 30 tokens. Protect the village around the square, because the market stalls, the bell tower, the bakery and the barn all help you. Press **E** at the sign on a ruined plot to rebuild. Solo games save before each build phase and you can save mid-wave from the pause menu. Use **Continue** to pick up where you left off.
 
 Press **Enter** to start a wave. Once the last thief has entered the valley, press **Enter** again to call the next wave early. Any surviving thieves keep attacking. In multiplayer, everyone must agree to an early start.
 
@@ -18,7 +18,7 @@ Open **Multiplayer** to find LAN and online games, including games already in pr
 
 Download the ZIP for your platform and extract the entire folder before launching. The game supports English and German. Blood effects are enabled by default and can be turned off in **Settings**. If you fall through the map, you return beside Knödel with your health, soil and coins intact.
 
-Open **Settings → Sound** from the main or pause menu to adjust or mute music and sound effects separately. The game remembers both settings. Press **M** to temporarily mute or restore all audio.
+Open **Settings → Sound** from the main or pause menu to adjust or mute music, rain and thunder, shots and hits, and all other sounds separately. The game remembers these settings. Press **M** to temporarily mute or restore all audio.
 
 ## Kirschen für Knödel
 
@@ -30,7 +30,7 @@ Lade das passende ZIP herunter und entpacke es vollständig. Für Solo und **Mit
 
 Unter **Settings → Language** bzw. **Einstellungen → Sprache** stehen **System**, **English** und **Deutsch** zur Wahl. Mit der Voreinstellung **System** startet das Spiel auf deutschsprachigen Systemen auf Deutsch, sonst auf Englisch. Du kannst die Sprache auch im Pausenmenü wechseln. Das Spiel speichert deine Wahl auf diesem Rechner.
 
-Unter **Einstellungen → Sound** im Haupt- oder Pausenmenü regelst du Musik und Soundeffekte getrennt. **Stumm** schaltet nur die jeweilige Spur aus. **Einschalten** stellt ihre vorige Lautstärke wieder her. Das Spiel speichert beide Einstellungen. Mit **M** schaltest du vorübergehend den gesamten Ton aus und wieder ein.
+Unter **Einstellungen → Sound** im Haupt- oder Pausenmenü regelst du Musik, Regen und Donner, Schüsse und Treffer sowie alle anderen Geräusche getrennt. **Stumm** schaltet nur die jeweilige Spur aus. **Einschalten** stellt ihre vorige Lautstärke wieder her. Das Spiel speichert alle vier Einstellungen. Mit **M** schaltest du vorübergehend den gesamten Ton aus und wieder ein.
 
 | Plattform | Archiv | Programm nach vollständigem Entpacken |
 |---|---|---|
@@ -42,10 +42,10 @@ Die ZIP-Dateien enthalten auch die Lizenztexte der Engine und der Erweiterungen.
 
 ## Die erste Welle
 
-1. **V** öffnet die Bauansicht. Die roten Pfeile zeigen, wo die Diebe langlaufen. Klicke unten auf die Kernmühle oder drücke **3**. Platziere mit Linksklick je eine Mühle auf beiden Seiten des Hohlwegs. Die erste Welle kommt unter der Brücke durch. Der Kreis zeigt die Reichweite.
-2. **2** wählen und die linke Taste zum Graben halten. Halte rechts gedrückt, um mit der ausgegrabenen Erde einen Wall neben dem Graben aufzuschütten. Lasse am Ende eine Kurve offen. In der Draufsicht siehst du beim Graben und Aufschütten unten, wie lang der Weg zur Schüssel ist und wie er sich an dieser Stelle ändern würde. Ein roter Punkt zeigt, wo eingeschlossene Gegner nach dem Löffelklappern eine Bresche schlagen.
-3. Klicke in der Draufsicht auf **Starten** oder drücke **Enter**, um die Baupause zu beenden. Du kannst während einer Welle weiterbauen. Die Türme drehen sich zum Schuss oder holen aus. Ihre Geschosse wirken beim Einschlag. In der dritten Welle kommt der erste Deckelsegler, ab der vierten kommen mehrere. Baue am besten vorher einen Schneebesen mit **6**. Beide Ausbaurichtungen und der Bienenstock treffen auch Flugziele. Solange dir die Luftabwehr fehlt, bleibt oben eine Warnung stehen. Der Brausekessel kann eigene Fundamente zerstören.
-4. Zum See gehst du vom Startplatz mit dem Rücken zu Knödel in Richtung Kirschbäume. Die Wassermühle steht am Zufluss. Ein bis zum Wasserspiegel gegrabener Kanal kann den See mit einer Grube verbinden. Ein durchgehender Damm legt den Teil ohne Verbindung zur Quelle sofort trocken.
+1. **V** öffnet die Bauansicht. Die roten Pfeile zeigen, wo die Diebe langlaufen. Klicke unten auf die Kernmühle oder drücke **3**. Platziere mit Linksklick je eine Mühle links und rechts der Straße aus der Schlucht, wo sie auf den Dorfplatz trifft. Die erste Welle kommt unter der Brücke durch und nimmt diese Straße. Der Kreis zeigt die Reichweite.
+2. **2** wählen und die linke Taste zum Graben halten. Halte rechts gedrückt, um mit der ausgegrabenen Erde einen Wall neben dem Graben aufzuschütten. Lasse am Ende eine Kurve offen. In der Draufsicht siehst du beim Graben und Aufschütten unten, wie lang der Weg zur Schüssel ist und wie er sich an dieser Stelle ändern würde. Ein roter Punkt zeigt, wo eingeschlossene Gegner nach dem Löffelklappern eine Bresche schlagen. Rund 21 Meter unter der Schüssel endet jedes Loch auf unzerstörbarem Grundgestein.
+3. Klicke in der Draufsicht auf **Starten** oder drücke **Enter**, um die Baupause zu beenden. Du kannst während einer Welle weiterbauen. Die Türme drehen sich zum Schuss oder holen aus. Ihre Geschosse wirken beim Einschlag. In der dritten Welle kommt der erste Deckelsegler, ab der vierten kommen mehrere. Baue am besten in der Baupause davor einen Schneebesen mit **6**. Beide Ausbaurichtungen und der Bienenstock treffen auch Flugziele. Solange dir die Luftabwehr fehlt, bleibt oben eine Warnung stehen. Der Brausekessel kann eigene Fundamente zerstören.
+4. Zum See gehst du vom Startplatz mit dem Rücken zu Knödel geradeaus zwischen den Häusern hindurch. Die Wassermühle steht weiter östlich am Zufluss. Ein bis zum Wasserspiegel gegrabener Kanal kann den See mit einer Grube verbinden. Ein durchgehender Damm legt den Teil ohne Verbindung zur Quelle sofort trocken.
 
 ### Wellen und Marken
 
@@ -88,9 +88,22 @@ Nach jeder fünften geschafften Welle jubelt Knödel zum Feuerwerk. Klicke in de
 
 **Knödel** beobachtet die Diebe und bellt, wenn sie sich der Schüssel nähern. Besiegte Diebe füllen die Wutleiste. Bleiben Angreifer in der Nähe, steigt sie besonders schnell. Bei voller Leiste jagt Knödel zehn Sekunden lang Bodengegner, schleudert sie durch die Luft und verschnauft anschließend fünf Sekunden im Liegestuhl.
 
+### Das Dorf
+
+Knödel sitzt mit seiner Schüssel mitten auf dem Dorfplatz. Drei breite Straßen führen zu ihm, aus der Schlucht im Norden, vom Hofweg im Westen und aus den Kirschgärten im Osten. Auf den Landstraßen rennen die Diebe, zwischen den Häusern werden sie langsamer. Vier Arten von Gebäuden helfen euch, solange mindestens die Hälfte von ihnen steht.
+
+| Gebäude | Hilfe | Aufbau |
+|---|---|---:|
+| Drei Marktstände | Der Händler steht an einem davon. Fällt sein Stand, zieht er zum nächsten um. Ohne Stand bleibt der Festladen zu. | 30 Marken |
+| Glockenturm | Läutet zehn Sekunden vor jeder Welle und zeigt, aus welchen Richtungen die Diebe kommen. Ohne ihn bleibt die Richtung unbekannt. | 50 Marken |
+| Backstube | Heilt Spieler im Umkreis von 13 Metern um vier Punkte pro Sekunde. | 50 Marken |
+| Scheune | Halbiert die Kosten für Turmreparaturen. | 50 Marken |
+
+Vor einem zerstörten Gebäude steht ein Bauschild. Drücke dort **E**, um es sofort wieder aufzubauen.
+
 ### Schätze und Festladen
 
-Im Tal sind acht Kisten vergraben. Grabe mit **2** am glitzernden goldenen X. Jede Kiste bringt dem Finder einmalig **30 Festmarken**. Mit **G** öffnest du den Laden. Fahre für die Anprobe über einen Eintrag. Gekaufte Dinge kannst du kostenlos ablegen und wieder anlegen. Ausrüstung und Boni gelten für die laufende Partie. Online läuft das Spiel beim Einkauf weiter.
+Im Tal sind acht Kisten vergraben. Grabe mit **2** am glitzernden goldenen X. Jede Kiste bringt dem Finder einmalig **30 Festmarken**. Mit **G** öffnest du den Laden von überall, solange noch ein Marktstand steht. Fahre für die Anprobe über einen Eintrag. Gekaufte Dinge kannst du kostenlos ablegen und wieder anlegen. Ausrüstung und Boni gelten für die laufende Partie. Online läuft das Spiel beim Einkauf weiter.
 
 Auf **1** trägst du immer die zuletzt angelegte Waffe. Legst du sie ab, ziehst du wieder die Kirschpistole. Alle Waffen können Eier werfen.
 
@@ -111,9 +124,11 @@ Auf **1** trägst du immer die zuletzt angelegte Waffe. Legst du sie ab, ziehst 
 | 5 | Brausekessel | 75 | Explosivkanone für Flächenschaden oder Chilikanone für anhaltenden Brandschaden |
 | 6 | Schneebesen | 45 | Ventilator gegen Gruppen oder Boxhandschuh gegen einzelne Diebe. Beide bevorzugen Flugziele. |
 
+Beim ersten Spielen kommen die Türme nacheinander dazu: die Kernmühle in Welle 1, der Geleekocher in Welle 2, der Schneebesen in Welle 3 und der Brausekessel in Welle 4. Ein Hinweis stellt jeden neuen Turm vor. Welche Türme du von Anfang an hast, richtet sich nach der höchsten Welle in deinen Rekorden. Ab Welle 4 sind es alle. Im Koop gilt das für jede Person einzeln, im Teamduell haben alle sofort alle Türme.
+
 Geh bis auf fünf Meter an einen eigenen Turm heran, ziele auf ihn und drücke **E**. In der Draufsicht genügt ein Klick auf den Turm in bis zu 45 Metern Entfernung von deiner Figur. Die Welle läuft weiter. Bewege die Maus über einen Ausbau, um das Modell und die neuen Werte vor dem Kauf zu sehen. **E** oder **Esc** schließt die Ansicht.
 
-Stufe 2 verstärkt den Turm. Auf Stufe 3 legst du seine Spezialisierung fest. Stufe 4 verstärkt den Effekt und Stufe 5 bringt den goldenen Ausbau. Jede Aufwertung repariert den Turm vollständig. Eine separate Reparatur kostet eine Marke je angefangene acht fehlende Punkte. Beim Verkauf bekommst du 60 % der Bau- und Ausbaukosten zurück.
+Stufe 2 verstärkt den Turm. Auf Stufe 3 legst du seine Spezialisierung fest. Stufe 4 verstärkt den Effekt und Stufe 5 bringt den goldenen Ausbau. Jede Aufwertung repariert den Turm vollständig. Eine separate Reparatur kostet eine Marke je angefangene acht fehlende Punkte und die Hälfte, solange eine Scheune steht. Beim Verkauf bekommst du 60 % der Bau- und Ausbaukosten zurück.
 
 Ab Welle 2 teilen sich Schleime beim Platzen. In der Wellenzahl zählt eine Schleimfamilie einmal. Ab Welle 3 graben Maulwürfe Tunnel und Holzfäller bauen aus gefällten Bäumen Übergänge über Gräben. Grabe unter einem Auflager, um den Übergang zu entfernen.
 
@@ -134,7 +149,7 @@ Ab Welle 2 teilen sich Schleime beim Platzen. In der Wellenzahl zählt eine Schl
 | F1 bis F3 | Einen angebotenen Bonus wählen |
 | 7 | Einmal je Welle den Riesenkern auf eine Bahn schicken |
 | B | Unter der anvisierten Höhlendecke einen Holzpfosten setzen |
-| E | Eigenen Turm öffnen, Gestürzten aufhelfen oder am Ziel 80 Punkte für 20 Marken reparieren |
+| E | Eigenen Turm öffnen, Gestürzten aufhelfen, am Ziel 80 Punkte für 20 Marken reparieren oder am Bauschild ein Gebäude aufbauen |
 | F oder mittlere Maustaste | Team und KI einen Punkt zeigen |
 | Enter, T | Welle starten oder vorziehen, online Bereitschaft melden. T schaltet die Automatik um |
 | M, Esc | Ton umschalten, Menü öffnen. Online läuft die Partie weiter |
@@ -165,7 +180,7 @@ Jeder Rechner zeichnet bis zu zwölf Explosionen gleichzeitig. Auch die älteren
 
 Im Blutmodus bleiben bis zu **4.096 Teile** von Dieben und Tieren liegen. Aus den abgetrennten Beinen, Flügeln und Flossen ragen helle Comic-Knochen. Die Teile und die Ausrüstung prallen aneinander und am Gelände ab. Du kannst sie wegkicken, untergraben oder mit einem Wurfei wieder aufwirbeln. Beim Rollen hinterlassen sie Spuren. Sobald das Limit erreicht ist, schrumpft für jedes neue Teil das älteste über 1,3 Sekunden und verschwindet. Die Teile werden lokal simuliert. Sie können bei anderen Spielern anders liegen und blockieren keine Wege. Abschalten entfernt auch die Teile.
 
-Fällst du unter den Kartenboden, landest du automatisch auf der Wiese neben Knödel. Du behältst deine Gesundheit, Erde und Marken. Im Multiplayer löst der Host die Rückkehr aus.
+Fällst du unter den Kartenboden, landest du automatisch neben Knödel. Du behältst deine Gesundheit, Erde und Marken. Im Multiplayer löst der Host die Rückkehr aus.
 
 ## Was passiert beim Einsturz?
 
@@ -175,7 +190,7 @@ Fällst du unter den Kartenboden, landest du automatisch auf der Wiese neben Kn�
 - **Tunnel sichern.** Unter einer breiten, dünnen Decke warnen Risse, rieselnde Erde und ein Knirschen vier Sekunden vor dem Einsturz. Ziele auf die betroffene Stelle und drücke **B**. Das geht auch von oben. Ein Pfosten passt in Hohlräume mit 1,6 bis 9 Metern Höhe und kostet keine Marken. Bei mehreren Rissen können weitere Stützen nötig sein. Untergraben oder Beschuss macht die Sicherung rückgängig.
 - **Schutt nutzen.** Große Teile können Diebe treffen und andere Objekte beschädigen. Liegende Trümmer lenken Gegner um. Sind alle Wege versperrt, räumen die Diebe Hindernisse aus dem Weg. Auch du kannst ein Trümmerstück durch Beschuss beseitigen. Abgerutschte Erde lässt sich wieder ausgraben.
 
-Die Statik arbeitet mit vorgeformten Bauteilen und vereinfachten Tragregeln. Das gilt für alle elf Gebäude und Marktstände sowie vier Baumarten. Bei Türmen trennen sich Sockel und Aufsatz, Felsbrocken und Masten lösen sich am Stück. Der Host berechnet die Bewegung der großen Teile mit Jolt und überträgt ihre endgültige Lage zuverlässig. Kleine Splitter und Staub bleiben lokal. Einzelne Ziegel, Grashalme und die Bergkulisse außerhalb der Karte sind keine eigenen Spielobjekte.
+Die Statik arbeitet mit vorgeformten Bauteilen und vereinfachten Tragregeln. Das gilt für alle zwanzig Gebäude und Marktstände sowie vier Baumarten. Bei Türmen trennen sich Sockel und Aufsatz, Felsbrocken und Masten lösen sich am Stück. Der Host berechnet die Bewegung der großen Teile mit Jolt und überträgt ihre endgültige Lage zuverlässig. Kleine Splitter und Staub bleiben lokal. Einzelne Ziegel, Grashalme und die Bergkulisse außerhalb der Karte sind keine eigenen Spielobjekte.
 
 ## Mit Freunden
 
@@ -243,7 +258,7 @@ Der Aufbau nutzt [Godot 4.8 stable](https://godotengine.org/download/archive/4.8
 
 Die native Erweiterung verwendet [libsecp256k1 0.8.0](https://github.com/bitcoin-core/secp256k1/releases/tag/v0.8.0) für BIP-340 und ECDH, [Monocypher 4.0.3](https://monocypher.org/download/) für XChaCha20-Poly1305 und [Mbed TLS 3.6.8 LTS](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8) für den Passwortabgleich per EC-JPAKE. Die Buildskripte prüfen Git-Revisionen und die Prüfsumme des Mbed-TLS-Archivs und die Exporte enthalten die Lizenzen.
 
-Die 60 Grundmodelle und 13 Bruchmodelle liegen fertig in `game/models/`. Zur Neugestaltung der Modelle dient `art/build.py` mit Blender 5.3.1. Beispiel für das Mühlenhaus mit einer lokalen Blender-Installation
+Die 93 Grundmodelle und 13 Bruchmodelle liegen fertig in `game/models/`. Zur Neugestaltung der Modelle dient `art/build.py` mit Blender 5.3.1. Beispiel für das Mühlenhaus mit einer lokalen Blender-Installation
 
 ```sh
 .tools/Blender.app/Contents/MacOS/Blender -b -t 4 --factory-startup --python-exit-code 1 -P art/build.py -- muhlhaus
@@ -253,10 +268,24 @@ Die 60 Grundmodelle und 13 Bruchmodelle liegen fertig in `game/models/`. Zur Neu
 
 Ohne Modellnamen erstellt der erste Blender-Aufruf alle Grundmodelle und der zweite alle Bruchmodelle. Der [Entwicklungsplan](plan.md) beschreibt die Entwürfe und weitergehenden Gestaltungsziele.
 
+Oberflächen wie Fell, Holz oder Emaille malt das gemeinsame Material in `game/paint/`. Die Modelle geben jedem Punkt nur Farbe, Material, Faserrichtung und Windstärke mit. Symbole und Titelbild entstehen aus denselben Modellen.
+
+Gesichter, Ohren, Ellbogen und Knie der Diebe hängen an Gelenken, die `art/forms.py` mit `Part.bend` an die Punkte schreibt. `game/mimic.gd` entscheidet über Stimmung und Bewegung, der Shader in `game/paint/` biegt das Modell. Neue Modelle mit Gelenken brauchen im Import das Material `mimik.tres`.
+
+Nach größeren Änderungen an Figuren oder Türmen beide neu rendern:
+
+```sh
+.tools/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P art/icons.py
+cd game && ../scripts/godot --fixed-fps 60 -s ../art/cast.gd && cd ..
+.tools/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P art/poster.py
+```
+
+`art/cast.gd` nimmt die Posen für das Titelbild `konzept/kirschtal.png` im laufenden Spiel auf.
+
 ## Prüfen
 
 ```sh
-for test in terrain/terrain terrain/ballistics terrain/water terrain/collapse terrain/routes models avatar thieves raiders towers destruction living_valley festival world_state save_game endless celebration play lake fruit birds wildlife gold_hare blood_drops blood remains match party
+for test in terrain/terrain terrain/ballistics terrain/water terrain/collapse terrain/routes models avatar thieves raiders towers destruction village living_valley festival world_state save_game endless celebration play lake fruit birds wildlife gold_hare blood_drops blood remains match party
 do
     ./scripts/godot --headless --fixed-fps 60 --script "../tests/$test.gd" || exit 1
 done
@@ -273,17 +302,17 @@ done
 ./scripts/godot --resolution 1920x1080 --disable-vsync --script ../tests/performance.gd
 ```
 
-`world_state.gd` rekonstruiert eine laufende Welle mit Tierbewegungen, teilzerstörten Gebäuden, fallenden Trümmern und geöffneten Höhlen. Der Test prüft auch die folgenden Änderungen nach der Übernahme eines KI-Platzes. `wildlife.gd` prüft die fünf Tierarten, die Ufergrenze, Treffer und die Rückkehr der Tiere. `gold_hare.gd` prüft Flucht und Belohnung. `terrain/ballistics.gd` prüft Flugbahnen über Land, Wasser und in Höhlen. `blood_drops.gd` prüft, wann und wo die Batzen schmelzen und ob die Menge bei gleichzeitigen Treffern erhalten bleibt. Die Spieltests prüfen unter anderem Gruben, Überhänge, Brückeneinsturz, Flutung und Abriss. `destruction.gd` vergleicht Öffnungen, fallende Teile und deren Endlage auf zwei versetzten Spielfeldern. `destruction_view.gd` nimmt dieselben Mechaniken in der laufenden 3D-Szene auf. `match.gd` prüft die Verteidigung mit einem Ringgraben und regulären Käufen, `party.gd` simuliert 16 Plätze einschließlich 15 Bots. `controls.gd` spielt drei Wellen mit Maus-, Trackpad- und Tastaturereignissen und wechselt zwischen automatischem und manuellem Start. `view.gd` prüft Eingaben und nimmt Szenen für die Sichtkontrolle auf. Die beiden Ergebnisbilder werden gezielt angesteuert. Alle [Netztests](tests/net/README.md#automatisierte-tests) laufen separat.
+`world_state.gd` rekonstruiert eine laufende Welle mit Tierbewegungen, teilzerstörten Gebäuden, fallenden Trümmern und geöffneten Höhlen. Der Test prüft auch die folgenden Änderungen nach der Übernahme eines KI-Platzes. `wildlife.gd` prüft die fünf Tierarten, die Ufergrenze, Treffer und die Rückkehr der Tiere. `gold_hare.gd` prüft Flucht und Belohnung. `village.gd` prüft die Hilfe der vier Gebäude, ihren Ausfall und den Wiederaufbau. `terrain/ballistics.gd` prüft Flugbahnen über Land, Wasser und in Höhlen. `blood_drops.gd` prüft, wann und wo die Batzen schmelzen und ob die Menge bei gleichzeitigen Treffern erhalten bleibt. Die Spieltests prüfen unter anderem Gruben, Überhänge, Brückeneinsturz, Flutung und Abriss. `destruction.gd` vergleicht Öffnungen, fallende Teile und deren Endlage auf zwei versetzten Spielfeldern. `destruction_view.gd` nimmt dieselben Mechaniken in der laufenden 3D-Szene auf. `match.gd` prüft die Verteidigung mit einem Ringgraben und regulären Käufen, `party.gd` simuliert 16 Plätze einschließlich 15 Bots. `controls.gd` spielt drei Wellen mit Maus-, Trackpad- und Tastaturereignissen, prüft die Einführung der Türme und wechselt zwischen automatischem und manuellem Start. `view.gd` prüft Eingaben und nimmt Szenen für die Sichtkontrolle auf. Die beiden Ergebnisbilder werden gezielt angesteuert. Alle [Netztests](tests/net/README.md#automatisierte-tests) laufen separat.
 
-### Lokale Tests und Messungen vom 12. bis 15. Dezember 2026
+### Lokale Tests und Messungen vom 12. bis 22. Dezember 2026
 
 | Test | Ergebnis |
 |---|---|
 | M4 Pro, Metal, 1920 × 1080, 4.096 überwiegend ruhende Teile und anfangs 150 Gegner | 60 Bilder/s über 180 Bilder, Bildzeit p95 18,68 ms |
-| M4 Pro, Metal, 1920 × 1080, zu Beginn 150 Gegner, neuer Blutfluss mit 60 zusätzlichen Niederlagen von Dieben, Brückeneinsturz und 40 Erdarbeiten, zweimal 600 Bilder | Im Mittel 70,9 und 62,7 Bilder/s. Bildzeit p95 21,01 und 21,62 ms. Erdarbeit mit Wegen p95 6,99 und 7,53 ms |
+| M4 Pro, Metal, 1920 × 1080, zu Beginn 150 Gegner mit Mimik, neuer Blutfluss mit 60 zusätzlichen Niederlagen von Dieben, Brückeneinsturz und 40 Erdarbeiten, zweimal 600 Bilder | Am 22. Dezember während eines Time-Machine-Backups im Mittel 57,9 und 57,2 Bilder/s. Bildzeit p95 30,29 und 30,43 ms. Erdarbeit mit Wegen p95 14,09 und 13,81 ms. Die vorige Version kam im Wechsel dazu auf 51,9 und 58,9 Bilder/s |
 | Passwortgeschütztes Internetspiel über öffentliche Nostr-Relays auf demselben Mac | Partie in der Liste gefunden, mit Passwort beigetreten und gemeinsam gestartet. Eine dritte Instanz empfing die Abmeldung des Hosts. Alle drei Relays lieferten danach die Abmeldung aus. |
 | Lokale Nostr-Relays, 8 gegen 8 über direkte WebRTC-Verbindungen | Nach einem Abbruch übernahm eine KI den Platz. Ein Gast stieg während der Welle auf diesem Platz ein. Nach Spielende kehrte die Gruppe zur Revanche in die Lobby zurück. |
-| Direkte WebRTC-Verbindungen, 16 Spieler, 150 Gegner ohne Grafik | 373 wirksame Erdarbeiten in 13,45 Sekunden. Bei 95 % waren Kollision und Wege nach spätestens 95,21 ms aktualisiert. Alle Gäste bestätigten die gleichen Geländeprüfsummen, Trümmer und Gegnerpositionen. |
+| Direkte WebRTC-Verbindungen, 16 Spieler, 150 Gegner ohne Grafik | 380 wirksame Erdarbeiten in 13,52 Sekunden. Bei 95 % waren Kollision und Wege nach spätestens 105,35 ms aktualisiert. Alle Gäste bestätigten die gleichen Geländeprüfsummen, Trümmer und Gegnerpositionen. |
 | Linux-Export, zwei Container im isolierten LAN mit eigenen IP-Adressen | Der Gast fand die Lobby und die laufende Partie automatisch. Ohne oder mit falschem Passwort wurde er abgewiesen. Mit Passwort gelangen der Beitritt per IP und der Wiedereinstieg aus der Liste. |
 | LAN, 16 lokale Spielinstanzen | Gleiche Geländeprüfsummen, Übernahme von Turm und Erde nach KI-Vertretung während der Welle, Revanche und Host-Abbruch. Ein weiterer Test prüft einen abgebrochenen Download und zwei gleichzeitige Einstiege während des Wellenstarts |
 

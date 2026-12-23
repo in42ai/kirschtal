@@ -5,6 +5,7 @@ var path=""
 var book=ConfigFile.new()
 var mode="Solo"
 var previous=0
+var reached=0 # Highest wave of all modes before this run.
 var announced=false
 
 func open(file):
@@ -20,6 +21,8 @@ func best(category):
 func begin(category):
 	mode=category
 	previous=best(mode).get("wave",0)
+	reached=0
+	for section in book.get_sections(): reached=maxi(reached,best(section).get("wave",0))
 	announced=false
 
 func new_wave(number):

@@ -27,6 +27,7 @@ var path_mesh
 var clock=0.
 var slot=0
 var tower=-1
+var known=0 # The player has already seen the towers up to this wave.
 var hands=preload("res://avatar.gd").new()
 var tap=false
 var swipe=0.
@@ -47,7 +48,8 @@ var bubbles
 
 func watch(world,id):
 	arena=world
-	preview.set_lanes(arena.LANES)
+	preview.set_lanes(arena.Map.ROADS)
+	preview.set_bridge(arena.Map.BRIDGE,arena.Bridge.REACH)
 	player=arena.roster[id]
 	player.art.visible=false
 	add_child(hands)
@@ -79,6 +81,7 @@ func watch(world,id):
 	border.visible=false
 	deep=get_world_3d().environment.duplicate()
 	deep.fog_light_color=Color("2d9aab")
+	deep.fog_mode=Environment.FOG_MODE_EXPONENTIAL
 	deep.fog_density=.12
 	deep.fog_sky_affect=.85
 	deep.ambient_light_color=Color("64ced7")
@@ -111,7 +114,21 @@ func watch(world,id):
 func _exit_tree():
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
+## The wave which brings this tool to a newcomer, or 0 once it is available.
+func opens(index):
+	var base=arena.TOWER_ACTIONS.find(index)
+	if base<0: return 0
+	var first=arena.Towers.WAVE[base]
+	return first if first>maxi(known,arena.wave) else 0
+
+## The tower a newcomer sees for the first time in this wave, or -1.
+func introduced():
+	return arena.Towers.WAVE.find(arena.wave) if arena.wave>known else -1
+
 func select(index):
+	if opens(index):
+		hint.emit(tr("%s  ·  Ab Welle %d")%[tr(arena.TOOLS[index]),opens(index)])
+		return
 	cancel_stroke()
 	if slot==index: return
 	slot=index
@@ -179,7 +196,9 @@ func _scroll(steps):
 	if overhead:
 		distance=clampf(distance+steps*4.,12.,arena.Terrain.SIZE*.75)
 	else:
-		select(SHORTCUTS[posmod(shortcut()+int(steps),SHORTCUTS.size())])
+		var index=posmod(shortcut()+int(steps),SHORTCUTS.size())
+		while opens(SHORTCUTS[index]): index=posmod(index+int(steps),SHORTCUTS.size())
+		select(SHORTCUTS[index])
 
 func handle(event):
 	# Keep the preview, held strokes and keyboard actions on the same viewport
@@ -368,7 +387,7 @@ func _aim(pixel):
 	if aim!=null and (slot in [1,2,7] or tower>=0):
 		error=arena.can_build(multiplayer.get_unique_id(),slot,ray_at)
 	if slot==1 and aim!=null:
-		if arena.props.has(arena.bridge_id) and (ray_at.distance_to(Vector3(9,9,-30))<arena.DIG or ray_at.distance_to(Vector3(-9,9,-30))<arena.DIG):
+		if arena.props.has(arena.bridge_id) and arena.bridge_landings().any(func(at): return at.distance_to(ray_at)<arena.DIG):
 			foundation=true
 		for p in arena.props.values():
 			if p.at.distance_squared_to(ray_at)<arena.DIG*arena.DIG: foundation=true
@@ -394,7 +413,10 @@ func _aim(pixel):
 
 func _paths():
 	var predict=aim!=null and (slot in [1,2] or tower>=0) and error==""
-	var key=[arena.last_rebuild,arena.wave,slot,ray_at.snapped(Vector3.ONE*.2) if predict else null]
+	# Without the bell nobody knows which lanes to expect, so all of them are drawn.
+	var lanes=arena.village.approach()
+	if lanes.is_empty(): lanes=[0,1,2]
+	var key=[arena.last_rebuild,arena.wave,lanes,slot,ray_at.snapped(Vector3.ONE*.2) if predict else null]
 	if key==last_path: return
 	last_path=key
 	var field=arena.routes
@@ -414,8 +436,8 @@ func _paths():
 	warnings.clear()
 	break_in=false
 	detours.clear()
-	for index in arena.gate_count():
-		var gate=arena.ENTRY[(arena.lane+index)%3]
+	for lane in lanes:
+		var gate=arena.ENTRY[lane]
 		var start=arena.ground(gate.x,gate.y)
 		var points=field.path(start)
 		# The route graph has metre-long steps. Compare only complete routes.
@@ -423,8 +445,14 @@ func _paths():
 		if points[-1].length()<=1. and current[-1].length()<=1.:
 			detours.append(Vector2i(current.size()-1,points.size()-1))
 		if points[-1].length()>1.:
-			var spot=arena.ball(arena,points[-1]+Vector3.UP,.77,arena.CHERRY)
-			spot.material_override.no_depth_test=true
+			var spot=Sprite3D.new()
+			arena.add_child(spot)
+			spot.texture=preload("res://icons/dieb.png")
+			spot.position=points[-1]+Vector3.UP*1.2
+			spot.pixel_size=3.6/spot.texture.get_width()
+			spot.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			spot.no_depth_test=true
+			spot.render_priority=10
 			warnings.append(spot)
 			break_in=true
 		if points.size()<2: continue

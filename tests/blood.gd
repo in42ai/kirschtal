@@ -95,7 +95,7 @@ func run():
 		liquid=arena.pools
 	else:
 		liquid=preload("res://blood.gd").new(arena)
-	var slope=arena.ground(8,-18)
+	var slope=arena.ground(-52,-10)
 	spill(slope+Vector3.UP*5.,1.)
 	var before=height_center()
 	steps(5)

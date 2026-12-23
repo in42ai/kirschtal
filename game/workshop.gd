@@ -146,7 +146,7 @@ func _show_model(p):
 	stage.add_child(preview.art)
 	TowerArt.evolve(arena,preview)
 	var h=[1.54,1.77,1.84,1.93,2.24][p.level-1]
-	eye.position=Vector3(0,h*2.35,h*3.47)
+	eye.position=Vector3(0,h*2.6,h*3.9)
 	eye.look_at(Vector3.UP*h)
 	var ahead=p.level>shown_level
 	level_name.text=tr("Vorschau   ·   Stufe %d" if ahead else "Stufe %d von 5")%p.level
@@ -183,7 +183,7 @@ func _options(tower):
 		var next=Towers.next(tower,branch)
 		var text=tr(Towers.name_of(next)) if branch else tr("Auf Stufe %d ausbauen")%next.level
 		var b=_button(upgrades,text,_order.bind(12+branch if branch else 10),0,not branch)
-		b.icon=load("res://icons/%s.svg"%next.kind)
+		b.icon=load("res://icons/%s.png"%next.kind)
 		b.expand_icon=true
 		b.add_theme_constant_override("icon_max_width",40)
 		b.custom_minimum_size.y=62
@@ -211,7 +211,7 @@ func refresh(dt):
 	kills.text=tr("%d besiegt   ·   %d Schaden")%[record.get("kills",0),roundi(record.get("damage",0))]
 	durability.text=tr("Haltbarkeit   %d / %d")%[ceili(tower.hp),tower.maxhp]
 	health.value=100.*tower.hp/tower.maxhp
-	var price=Towers.repair_cost(tower)
+	var price=arena.village.repair_cost(tower)
 	repair.text=tr("Reparieren   ·   %d Marken")%price if price else tr("Unbeschädigt")
 	repair.disabled=not price or player.gold<price
 	sell.text=tr("Verkaufen   ·   +%d Marken")%Towers.refund(tower)

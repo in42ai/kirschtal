@@ -3,9 +3,20 @@ extends RefCounted
 const Waves=preload("res://waves.gd")
 const SHOWERS=188.
 const STRIKES=[115.,125.,138.]
-const LAMPS=[Vector2(3,-11),Vector2(-4,-15),Vector2(-9,-3),Vector2(-15,1),
-	Vector2(-21,-5),Vector2(-27,-9),Vector2(-37,-6),Vector2(-44,-8),
-	Vector2(9,4),Vector2(16,8),Vector2(22,4),Vector2(36,8),Vector2(42,25)]
+
+const DAYLIGHT=1.75
+const SUN_HEIGHT=33.
+# Afternoon, evening, night and rain.
+const PALETTE={
+	"zenith":[Color("2f74cf"),Color("5a4aa6"),Color("0c1238"),Color("4d5f86")],
+	"horizon":[Color("ffe3b4"),Color("ff9a55"),Color("3c3a78"),Color("98a3bf")],
+	"haze":[Color("cfd0b4"),Color("b8706e"),Color("241f4c"),Color("7f8aa0")],
+	"cloud_lit":[Color("fff4e2"),Color("ffc08a"),Color("6a6fb4"),Color("b4bdd2")],
+	"cloud_dark":[Color("8d86c9"),Color("a5588f"),Color("1b1e4a"),Color("5b6587")],
+	"mist":[Color("d9cfc6"),Color("eb9a86"),Color("2b2c62"),Color("8c9abb")],
+	"ambient":[Color("a9a8ea"),Color("b08fd2"),Color("5a68bd"),Color("a9b7de")],
+	"sun":[Color("ffd49a"),Color("ff9a4e"),Color("9db4ff"),Color("c9d6f6")],
+}
 
 var arena
 var rain=0.
@@ -49,13 +60,7 @@ func setup():
 	_daylight()
 
 func _daylight():
-	night=0.
-	dusk=0.
-	rain=0.
-	fog=0.
-	storm=0.
-	_sky()
-	_sun(0.)
+	paint(env,sun)
 
 func _period(t:float,start:float,end:float,fade:float)->float:
 	return smoothstep(start,start+fade,t)*(1.-smoothstep(end-fade,end,t))
@@ -81,16 +86,16 @@ func tick(dt:float):
 	night=maxf(0.,phase*2.-1.)
 	if not sun: return
 	arena.terrain._material.set_shader_parameter("rain",rain)
+	arena.water.skin.set_shader_parameter("rain",rain)
 	var flash=0.
 	for when in STRIKES:
 		var age=t-when
 		if age>=0. and age<.5:
 			flash=maxf(1.-age*7.,1.-absf(age-.28)*6.)
 		if age>=.54 and age-dt<.54: thunder.play()
-	if arena.age-last_sky>=.23 or last_sky<0.:
+	if arena.age-last_sky>=.23 or last_sky<0. or flash>0.:
 		last_sky=arena.age
-		_sky()
-	_sun(flash)
+		paint(env,sun,phase,rain,fog,storm,flash,arena.age)
 	lightning.visible=flash>.15
 	bow.visible=rainbow>0. and night<.98
 	if bow.visible: bow.transparency=1.-rainbow*(1.-night)
@@ -105,7 +110,7 @@ func tick(dt:float):
 	if rain>0.:
 		streaks.material_override.set_shader_parameter("clock",arena.age)
 		streaks.material_override.set_shader_parameter("strength",rain)
-		shower.volume_db=linear_to_db(rain*.22)
+		shower.volume_db=linear_to_db(rain*.12)
 		if not shower.playing: shower.play()
 	elif shower.playing: shower.stop()
 	var glow=clampf(dusk*.62+night+.36*storm,0.,1.)
@@ -113,6 +118,7 @@ func tick(dt:float):
 	if flies.visible:
 		flies.material_override.set_shader_parameter("clock",arena.age)
 		flies.material_override.set_shader_parameter("strength",glow*(1.-rain))
+	arena.air.calm((1.-rain)*(1.-night)*(1.-.6*fog))
 	if absf(light_level-glow)>.008 or glow==0. and light_level>0.:
 		light_level=glow
 		glass.emission_energy_multiplier=glow*4.8
@@ -120,24 +126,69 @@ func tick(dt:float):
 			lamp.visible=glow>.01
 			lamp.light_energy=glow*3.1
 
-func _sky():
-	var sky=env.sky.sky_material
-	var clouds=rain*.75
-	sky.sky_top_color=Color("397ec9").lerp(Color("67539f"),dusk).lerp(Color("111638"),night).lerp(Color("394969"),clouds)
-	sky.sky_horizon_color=Color("ffebc4").lerp(Color("ff9751"),dusk).lerp(Color("554777"),night).lerp(Color("7f8eab"),clouds)
-	sky.ground_horizon_color=Color("c4d2bc").lerp(Color("563e78"),night).lerp(Color("87909c"),clouds)
-	sky.ground_bottom_color=Color("749569").lerp(Color("242446"),night)
-	env.fog_light_color=Color("c4deed").lerp(Color("f4ac9a"),dusk).lerp(Color("3c3763"),night).lerp(Color("879bc1"),clouds)
-	env.fog_density=.00115+.012*fog+.0026*rain+.001*night
-	env.fog_sky_affect=.1+.44*fog
-	env.ambient_light_color=Color("fff1dc").lerp(Color("f8c7c4"),dusk).lerp(Color("91abfa"),night).lerp(Color("c2d4fd"),clouds)
-	env.ambient_light_energy=.42-.09*night
+static func air()->Environment:
+	var air=Environment.new()
+	air.background_mode=Environment.BG_SKY
+	air.sky=Sky.new()
+	air.sky.radiance_size=Sky.RADIANCE_SIZE_128
+	air.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
+	air.sky.sky_material=ShaderMaterial.new()
+	air.sky.sky_material.shader=preload("res://sky.gdshader")
+	air.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	air.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	air.tonemap_white=1.6
+	air.fog_enabled=true
+	# Haze starts beyond the pitch, so the view from above stays clear.
+	air.fog_mode=Environment.FOG_MODE_DEPTH
+	air.fog_aerial_perspective=.3
+	air.fog_sun_scatter=.1
+	air.glow_enabled=true
+	air.glow_intensity=.55
+	air.glow_strength=.9
+	air.glow_bloom=.02
+	air.glow_hdr_threshold=1.05
+	air.glow_blend_mode=Environment.GLOW_BLEND_MODE_SCREEN
+	air.adjustment_enabled=true
+	air.adjustment_contrast=1.07
+	air.adjustment_saturation=1.1
+	return air
 
-func _sun(flash:float):
-	sun.rotation_degrees=Vector3(-43.+dusk*18.,-45.+night*94.,0.)
-	sun.light_energy=(1.22-.26*dusk-.63*night)*(1.-rain*.43-storm*.15)+flash*1.1
-	sun.light_color=Color("ffe6c0").lerp(Color("ffaf6a"),dusk).lerp(Color("819bed"),night).lerp(Color("cadbff"),rain*.53)
-	sun.light_color=sun.light_color.lerp(Color("ebedff"),flash)
+static func _mix(name:String,dusk:float,night:float,clouds:float)->Color:
+	var c=PALETTE[name]
+	return c[0].lerp(c[1],dusk).lerp(c[2],night).lerp(c[3].lerp(c[3]*Color(.42,.43,.62),night),clouds)
+
+## All light and colour of a moment. The menu shows the plain afternoon.
+static func paint(air:Environment,sun:DirectionalLight3D,phase=0.,rain=0.,fog=0.,storm=0.,flash=0.,clock=0.):
+	var dusk=1.-absf(phase*2.-1.)
+	var night=maxf(0.,phase*2.-1.)
+	var clouds=rain*.8
+	var sky=air.sky.sky_material
+	for name in ["zenith","horizon","haze","cloud_lit","cloud_dark"]:
+		sky.set_shader_parameter(name,_mix(name,dusk,night,clouds))
+	sky.set_shader_parameter("gloom",1.-.42*storm)
+	sky.set_shader_parameter("cover",lerpf(.42,.95,maxf(rain,fog*.4))-.16*night*(1.-rain))
+	sky.set_shader_parameter("night",night*(1.-clouds))
+	sky.set_shader_parameter("drift",clock*.0035)
+	air.fog_light_color=_mix("mist",dusk,night,clouds)
+	var mist=maxf(fog,.45*rain)
+	air.fog_depth_begin=lerpf(38.,2.,mist)
+	air.fog_depth_end=lerpf(1250.,105.,mist)
+	air.fog_depth_curve=lerpf(.8,.7,mist)
+	air.fog_density=lerpf(.82,.74,mist)
+	air.fog_sky_affect=.06+.5*fog
+	air.ambient_light_color=_mix("ambient",dusk,night,clouds)
+	air.ambient_light_energy=.62-.06*dusk-.06*night+.10*rain-.14*storm+.5*flash
+	air.tonemap_exposure=1.+.12*night
+	# The sun sinks behind the village, then the moon climbs over the orchard.
+	var moon=smoothstep(.64,1.,phase)
+	var sinking=smoothstep(.52,.64,phase)
+	if phase<.64: sun.rotation_degrees=Vector3(-SUN_HEIGHT+dusk*13.+sinking*9.,-62.-dusk*32.,0.)
+	else: sun.rotation_degrees=Vector3(-26.-14.*moon,38.,0.)
+	var strength=lerpf(DAYLIGHT,1.8,dusk)*(1.-sinking) if phase<.64 else .62*moon
+	sun.light_energy=strength*(1.-rain*.52-storm*.2-fog*.25)+flash*1.6
+	sun.light_color=_mix("sun",dusk,night,rain*.55).lerp(Color("ebedff"),flash)
+	RenderingServer.global_shader_parameter_set("cloud_shade",(1.-rain)*(1.-fog)*(1.-.75*night))
+	RenderingServer.global_shader_parameter_set("wind",1.+.5*rain+1.1*storm)
 
 func _swarm(drops:bool,rng):
 	var mm=MultiMesh.new()
@@ -148,17 +199,13 @@ func _swarm(drops:bool,rng):
 		streak.size=Vector3(.019,.54,.019)
 		mm.mesh=streak
 	else:
-		var glow=SphereMesh.new()
-		glow.radius=.043
-		glow.height=.086
-		glow.rings=2
-		glow.radial_segments=5
-		mm.mesh=glow
+		mm.mesh=QuadMesh.new()
+		mm.mesh.size=Vector2.ONE*.34
 	mm.instance_count=4500 if drops else 358
 	for i in mm.instance_count:
 		var pos=Vector3.ZERO
 		if not drops:
-			var spot=LAMPS[i%LAMPS.size()]+Vector2(rng.randf_range(-6.,6.),rng.randf_range(-6.,6.))
+			var spot=arena.Map.LAMPS[i%arena.Map.LAMPS.size()]+Vector2(rng.randf_range(-6.,6.),rng.randf_range(-6.,6.))
 			pos=arena.ground(spot.x,spot.y)+Vector3.UP*rng.randf_range(.8,2.6)
 		mm.set_instance_transform(i,Transform3D(Basis(),pos))
 		mm.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf()))
@@ -179,7 +226,7 @@ func _lights():
 	glass.emission_enabled=true
 	glass.emission=Color("ffab27")
 	glass.emission_energy_multiplier=0.
-	for xz in LAMPS:
+	for xz in arena.Map.LAMPS:
 		var lamp=arena.model("laterne")
 		lamp.position=arena.ground(xz.x,xz.y)
 		lamp.get_node("Glas").material_override=glass
@@ -263,8 +310,7 @@ func _bolt(rng):
 	arena.add_child(bolt)
 	return bolt
 
-# Synthesise a seamless rain hiss and a low, rolling thunderclap on the
-# effects bus. Both obey the existing volume and mute controls.
+# Synthesise a soft rush of rain with single drops, and a low, rolling thunderclap.
 func _noise(rng,raining:bool):
 	var data=PackedByteArray()
 	var rate=11025
@@ -272,13 +318,24 @@ func _noise(rng,raining:bool):
 	data.resize(n*2)
 	var gust=0.
 	var roll=0.
+	var hum=0.
+	var drop=0.
+	var pitch=0.
 	for i in n:
 		var t=float(i)/rate
 		var sample=rng.randf_range(-1.,1.)
 		gust=lerpf(gust,sample,.31)
-		roll=lerpf(roll,gust,.033)
-		var wave=gust*.8
-		if not raining:
+		var wave=0.
+		if raining:
+			roll=lerpf(roll,gust,.3)
+			if rng.randf()<.006:
+				drop=rng.randf_range(.05,.3)
+				pitch=rng.randf_range(.35,.95)
+			drop*=.985
+			hum=lerpf(hum,roll,.06)
+			wave=(roll-hum)*1.3+drop*sin(i*pitch)
+		else:
+			roll=lerpf(roll,gust,.033)
 			wave=(roll*3.+gust*.52*exp(-7.*t))*exp(-1.35*t)*(.78+.18*sin(9.*t))
 		data.encode_s16(i*2,clampi(roundi(wave*32767.),-32767,32767))
 	var clip=AudioStreamWAV.new()
@@ -289,8 +346,8 @@ func _noise(rng,raining:bool):
 		clip.loop_mode=AudioStreamWAV.LOOP_FORWARD
 		clip.loop_end=n
 	var speaker=AudioStreamPlayer.new()
-	speaker.bus="Effects"
+	speaker.bus="Weather"
 	speaker.stream=clip
-	if not raining: speaker.volume_db=-6.
+	if not raining: speaker.volume_db=-10.
 	arena.add_child(speaker)
 	return speaker

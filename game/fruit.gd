@@ -20,6 +20,7 @@ const RANGE=70.
 const RADIUS=.36
 const BRUSH=.86
 var arena
+var pips={}
 var eggs={}
 var serial=0
 
@@ -179,20 +180,23 @@ func _tracer(start,end,gun):
 	# Grow the shot out of the muzzle. Even a point-blank tracer must end
 	# in front of the gun and the first-person camera.
 	var distance=start.distance_to(end)
-	var size=Vector3(1.,.86,2.7 if gun==LEMON else 1.5)
-	var pip=arena.ball(arena,start,.065 if gun==BERRY else .046,GUNS[gun].color)
+	if pips.is_empty():
+		var art=arena.model("kerne")
+		for part in art.get_children(): pips[String(part.name)]=part.mesh
+		art.free()
+	var pip=MeshInstance3D.new()
+	pip.mesh=pips["Kirsche" if gun==0 else arena.fair.ITEMS[gun-1]]
 	pip.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pip.basis=axes.scaled_local(size*.05)
-	pip.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	var length=minf(.113,.2*distance/size.z)
-	var tail=arena.ball(pip,Vector3.BACK*length,.021,Color(pip.material_override.albedo_color,.52))
-	tail.scale.z=length/.021
-	tail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arena.add_child(pip)
+	pip.position=start
+	pip.basis=axes.scaled_local(Vector3.ONE*.05)
+	# The trail is .36 m at most and must not reach back behind the muzzle.
+	var size=Vector3(1.2,1.2,1.2*minf(1.,distance/.5))
 	var t=pip.create_tween()
 	t.tween_property(pip,"position",end,clampf(distance/72.,.075,.24))
 	t.parallel().tween_property(pip,"scale",size,.06)
-	t.tween_property(pip,"scale",Vector3.ONE*2.7,.04)
-	t.parallel().tween_property(tail,"scale",Vector3.ZERO,.04)
+	# Burst flat against whatever was hit.
+	t.tween_property(pip,"scale",Vector3(3.4,3.4,.25),.045)
 	t.tween_callback(pip.queue_free)
 
 func spawn(id,at,velocity,shooter=null):

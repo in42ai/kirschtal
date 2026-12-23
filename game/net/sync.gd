@@ -433,7 +433,7 @@ func _snapshot(world_seed: int, bytes: PackedByteArray) -> void:
 
 func _correct(p, ack: int) -> void:
 	var diff: Vector3 = p.server_at - _prediction.get(ack, p.at)
-	if diff.length() > SNAP_DISTANCE or p.at.y <= _local.BEDROCK_Y:
+	if diff.length() > SNAP_DISTANCE or p.at.y <= _local.BOTTOM:
 		_local._place_player(p, p.server_at)
 		_prediction.clear()
 	elif diff.length() > 0.1:

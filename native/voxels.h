@@ -13,12 +13,13 @@ class Voxels : public RefCounted {
     GDCLASS(Voxels, RefCounted)
 
 public:
-    // Inclusive half-metre lattice, centred on the festival lawn.
+    // Inclusive half-metre lattice, centred on the bowl.
     static constexpr int HALF_SIZE = 112, ORIGIN = HALF_SIZE * 2, W = ORIGIN * 2 + 1;
+    // Columns run from DEPTH metres below the bowl to HEIGHT metres above it.
+    static constexpr int DEPTH = 24, HEIGHT = 38, H = (DEPTH + HEIGHT) * 2 + 1;
 
 private:
-    // Columns run from bedrock (-10 m) to sky (+38 m).
-    static constexpr int H = 97, TILE = 32, SIDE = (W - 1) / TILE;
+    static constexpr int TILE = 32, SIDE = (W - 1) / TILE;
     static_assert((W - 1) % TILE == 0);
     static constexpr int COUNT = SIDE * SIDE;
     // Keep transfer sectors large enough to compress well, but bound the
@@ -27,10 +28,15 @@ private:
     std::vector<int16_t> field;
     // Natural elevations in millimetres can exceed 32,767 on the north ridge.
     std::vector<int32_t> ground;
+    // Top of the bedrock in millimetres above the bottom sample. Nothing carves it.
+    std::vector<int16_t> rock;
     std::vector<uint8_t> supported;
     std::vector<uint8_t> visited;
-    static constexpr int WATER_Y = 18; // y = -1 m
+    static constexpr int WATER_Y = (DEPTH - 1) * 2; // y = -1 m
     PackedByteArray water;
+    Vector4 lake; // Centre and radii.
+    PackedVector2Array brook;
+    Vector2 spring;
     void refresh_water();
     std::bitset<ROW * ROW> dirty_mesh;
     std::bitset<COUNT> dirty_hash;
@@ -56,7 +62,8 @@ protected:
     static void _bind_methods();
 
 public:
-    void setup(int64_t seed);
+    void setup(int64_t seed, const Dictionary &map);
+    static PackedByteArray paint(const Array &layers, int scale, float reach);
     void copy_field(const Voxels &source);
     int density(int ix, int iy, int iz) const { return field[index(ix, iy, iz)]; }
     float water_distance(float x, float z) const;
@@ -64,6 +71,7 @@ public:
     bool in_water(float x, float z);
     PackedVector4Array ballistic_hits(Vector3 origin, const PackedVector3Array &velocities, float gravity);
     float height_at(float x, float z) const;
+    float bedrock_at(float x, float z) const;
     float floor_at(float x, float y, float z) const;
     PackedFloat32Array layers_at(float x, float z) const;
     float edit(Vector3 center, float radius, bool add, bool preview);

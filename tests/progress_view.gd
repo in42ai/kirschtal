@@ -28,7 +28,8 @@ func escape():
 
 func capture(name):
 	for i in 12: await process_frame
-	await RenderingServer.frame_post_draw
+	# A hidden test window may not receive automatic draws on macOS.
+	RenderingServer.force_draw(false)
 	var screen=root.get_texture().get_image()
 	check(screen.save_png(ProjectSettings.globalize_path("res://../build/progress-"+name+".png"))==OK,name)
 	if game.state!="play" or game.paused:
@@ -92,6 +93,11 @@ func run():
 	await capture("end")
 	press("Hauptmenü")
 	check(not game.SaveGame.exists(game.save_path),"Loss cleared the save")
+	press("Solo spielen")
+	check(game.mine.wave==1 and [3,4,5,6].all(func(tool): return game.camera.opens(tool)==0),"Every tower at once with an earlier record")
+	check(not game.ui.wave_banner.visible,"No introduction with an earlier record")
+	game.leave()
+	check(game.SaveGame.clear(game.save_path)==OK,"Remove the new game")
 	TranslationServer.set_locale("en")
 	game.ui.home()
 	press("Rekorde")

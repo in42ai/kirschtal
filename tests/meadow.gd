@@ -26,9 +26,12 @@ func run():
 	eye.current=true
 	var start=a.ground(3,10)
 	await capture("weg",start+Vector3.UP*1.58,Vector3(0,.35,0),68)
-	await capture("ufer",a.ground(12,16)+Vector3.UP*1.55,Vector3(29,0,32),60)
+	await capture("ufer",a.ground(4,50)+Vector3.UP*1.55,Vector3(0,0,73),60)
 	await capture("oben",Vector3(1,22,10),Vector3(0,0,0),54)
-	var pos=a.grass[Vector2i.ZERO][1].get_instance_transform(0).origin
+	# Nothing grows on the paving around the bowl.
+	var green=a.grass.keys().filter(func(key): return a.grass[key].size()>1 and a.grass[key][1].visible_instance_count>0)
+	green.sort_custom(func(one,two): return one.length_squared()<two.length_squared())
+	var pos=a.grass[green[0]][1].get_instance_transform(0).origin
 	var at=pos+Vector3(.32,1.04,1.3)
 	await capture("bluete",at,pos+Vector3.UP*.34,46)
 	await create_timer(.48).timeout

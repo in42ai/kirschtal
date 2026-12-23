@@ -56,6 +56,8 @@ func _take(p,keys,uid,at):
 	# Keep the keys of the original meshes while the piece exists. A late
 	# joiner can detach exactly those parts, even after the building is gone.
 	piece.elements=keys
+	# A tree is drawn with its own lean and size, measured from the foot.
+	piece.art.transform=Transform3D(p.art.basis,p.art.basis*offset-offset)
 	# The original architectural meshes overlap at joints and eaves. Let a
 	# broken section clear its own frame before enabling contact with it.
 	if arena.is_host:
@@ -145,6 +147,7 @@ func smash(uid,base,at):
 		origin.branch=p.branch
 		# Detach the moving mechanism at its spindle, keeping the enamel base.
 		var scale=p.art.scale.x
+		if arena.show_visuals: arena.TowerArt.quench(p)
 		if p.rotor: p.rotor.scale=p.art.scale
 		_loosen(base+1,p.at+Vector3.UP*1.99*scale,Vector3(.88,.9,.88)*scale,p.rotor,kind,push+Vector3.UP*2.,origin)
 		_loosen(base,p.at+Vector3.UP*.545*scale,Vector3(1.,.545,1.)*scale,p.art,kind,-push*.45,origin)

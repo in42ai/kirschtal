@@ -36,6 +36,13 @@ func site(a,slot,at):
 			if a.can_build(1,slot,spot)=="": return spot
 	return at
 
+func closing(a):
+	# Steps of the first lane within reach of the towers around the bowl.
+	var gate=a.ENTRY[0]
+	var path=a.routes.path(a.ground(gate.x,gate.y))
+	if path.is_empty() or path[-1].length()>1.: return 0
+	return Array(path).filter(func(at): return at.length()<22.).size()
+
 func play(active):
 	var game=preload("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -43,14 +50,19 @@ func play(active):
 	game.solo()
 	game.set_physics_process(false)
 	var a=game.mine
-	# One ring with a single opening leads all three lanes past the same towers.
+	# One ring with a single opening towards the farm road leads all three
+	# lanes past the same towers.
 	var ring=[]
 	for i in 62:
 		var angle=i*TAU/62
-		if absf(angle_difference(angle,PI*.25))>=.35: ring.append(Vector2.from_angle(angle)*12.)
+		if absf(angle_difference(angle,PI))>=.35: ring.append(Vector2.from_angle(angle)*12.)
 	var sites={}
 	var plan=[[3,8,3],[3,3,8],[3,-6,-6],[10,8,3],[5,5,0],[3,4,-6],[10,3,8],[10,5,0],[4,0,8.6],[3,-4,7],
 		[10,4,-6],[3,8,-3],[10,-6,-6],[10,0,8.6]]
+	# The strongest corner of the plan guards the opening.
+	plan=plan.map(func(order):
+		var spot=Vector2(order[1],order[2]).rotated(PI*.75)
+		return [order[0],spot.x,spot.y])
 	var ticks=0
 	var last_wave=0
 	var expected=0
@@ -64,6 +76,7 @@ func play(active):
 			last_wave=a.wave
 			expected+=a.wave_size(a.wave)
 			var chores=[]
+			var direct=closing(a)
 			if a.wave==1: chores=ring.map(func(at): return a.ground.bind(at.x,at.y))
 			# Loggers bridge the trench. Undermine the inner end of each deck.
 			for span in a.log_bridges:
@@ -73,9 +86,9 @@ func play(active):
 				for i in 15: game._physics_process(1./60)
 			if a.routes_dirty: a.rebuild()
 			if a.wave==1:
-				var lengths=a.ENTRY.map(func(gate): return a.routes.path(a.ground(gate.x,gate.y)))
-				if lengths[0].size()<120 or lengths[0][-1].length()>1.:
-					printerr("Trench does not lengthen the route: ",lengths[0].size())
+				var detour=closing(a)
+				if detour<direct*2:
+					printerr("Trench does not lengthen the route: ",direct," to ",detour)
 					quit(1)
 					return 0
 			while plan:

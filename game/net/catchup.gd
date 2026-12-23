@@ -119,14 +119,16 @@ func _restore(snapshot) -> bool:
 	if order is not Array or order.size()!=16: return false
 	for id in players:
 		if id is not int or id not in order or players[id] is not bool: return false
+	game.loading.open()
 	game._hide_valley()
-	var a = game.Arena.new()
+	var a = game.new_arena()
 	game.add_child(a)
 	game.arenas.append(a)
 	a.position.x = snapshot[1]*340
 	a.setup(snapshot[0], snapshot[1], players, multiplayer.get_unique_id(), false, order, true)
 	if not WorldState.restore(a, snapshot[4]): return false
 	game.mine = a
+	game.loading.close()
 	return true
 
 @rpc("any_peer", "reliable")

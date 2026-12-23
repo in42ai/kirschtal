@@ -6,7 +6,13 @@ var room=preload("res://net/room.gd").new()
 var sync=preload("res://net/sync.gd").new()
 var catchup=preload("res://net/catchup.gd").new()
 var ui=preload("res://interface.gd").new()
-const SOUND_BUSES=["Music","Effects"]
+var loading=preload("res://loading.gd").new()
+# Every audio bus with a volume control and its level in percent on the first start.
+const SOUND_BUSES={"Music":50,"Weather":60,"Hits":70,"Effects":80}
+# The recordings differ by more than 20 dB. These levels make them about equally loud,
+# and quieter the more often they are heard.
+const LOUDNESS={"kern":-23,"plopp":-20,"treffer":-14,"erde":-13,"bau":-10,"krach":-10,"kauen":-11,"loeffel":-5,"pfiff":-24,"glocke":-16,"bellen":-21}
+const HITS=["kern","plopp","treffer"]
 var sound_save=Timer.new()
 var music=AudioStreamPlayer.new()
 var filter_id=-1
@@ -25,6 +31,7 @@ var building=false
 var auto_wave=false
 const SaveGame=preload("res://save_game.gd")
 const Waves=preload("res://waves.gd")
+const Weather=preload("res://weather.gd")
 const Celebration=preload("res://celebration.gd")
 var celebration
 var records=preload("res://records.gd").new()
@@ -40,6 +47,8 @@ var blood=true
 var language="system"
 const OPTIONS="user://einstellungen.cfg"
 var clips={}
+var models={}
+var layouts={}
 var effect_clock={}
 
 func _ready():
@@ -59,7 +68,7 @@ func _ready():
 				language=options.get_value("ui","language","system")
 		for channel in SOUND_BUSES:
 			var bus=AudioServer.get_bus_index(channel)
-			AudioServer.set_bus_volume_linear(bus,clampi(options.get_value("sound",channel,100),1,100)/100.)
+			AudioServer.set_bus_volume_linear(bus,clampi(options.get_value("sound",channel+"_level",SOUND_BUSES[channel]),1,100)/100.)
 			AudioServer.set_bus_mute(bus,options.get_value("sound",channel+"_muted",false))
 		sound_save.one_shot=true
 		sound_save.timeout.connect(_save_sound)
@@ -71,6 +80,7 @@ func _ready():
 	catchup.name="CatchUp"
 	add_child(catchup)
 	add_child(ui)
+	add_child(loading)
 	music.bus="Music"
 	add_child(music)
 	room.opened.connect(_opened)
@@ -91,6 +101,7 @@ func _ready():
 		for name in ["wiese","welle","finale","erde","bau","plopp","krach","loeffel","kauen","pfiff","glocke"]:
 			clips[name]=load("res://audio/%s.mp3"%name)
 		clips.kern=_pip_sound()
+		clips.treffer=_hit_sound()
 		clips.bellen=preload("res://guard.gd").bark()
 		_show_valley()
 	ui.home()
@@ -119,48 +130,43 @@ func _exit_tree():
 
 func daylight():
 	var world=WorldEnvironment.new()
-	var env=Environment.new()
-	env.background_mode=Environment.BG_SKY
-	env.sky=Sky.new()
-	var sky=ProceduralSkyMaterial.new()
-	sky.sky_top_color=Color("397ec9")
-	sky.sky_horizon_color=Color("ffebc4")
-	sky.sky_curve=.3
-	sky.ground_horizon_color=Color("c4d2bc")
-	sky.ground_bottom_color=Color("749569")
-	env.sky.sky_material=sky
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("fff1dc")
-	env.ambient_light_energy=.42
-	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure=.92
-	env.fog_enabled=true
-	env.fog_light_color=Color("c4deed")
-	env.fog_density=.00115
-	env.fog_sky_affect=.1
-	world.environment=env
+	world.environment=Weather.air()
 	add_child(world)
 	var sun=DirectionalLight3D.new()
 	sun.name="Sonne"
-	sun.rotation_degrees=Vector3(-43,-45,0)
-	sun.light_energy=1.22
-	sun.light_color=Color("ffe6c0")
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=93
-	sun.shadow_normal_bias=.85
-	sun.light_angular_distance=.7
+	sun.shadow_normal_bias=1.1
+	sun.light_angular_distance=.6
 	add_child(sun)
+	Weather.paint(world.environment,sun)
+
+# Loading the models and fitting colliders to the houses takes a second.
+# Every arena of this session shares the results.
+func new_arena(teams=1):
+	var arena=Arena.new()
+	var built=arenas.size()
+	arena.building.connect(func(part,what): loading.step((built+part)/teams,what))
+	arena.cached_models=models
+	arena.layouts=layouts
+	return arena
 
 func _show_valley():
 	_track("wiese")
-	menu_world=Arena.new()
+	loading.open()
+	menu_world=new_arena()
 	add_child(menu_world)
 	menu_world.setup_valley(211,true)
+	_portrait(menu_world)
+	loading.close()
+
+# Knödel at eye level beside the menu panel, for the title and the final score.
+func _portrait(world):
 	var eye=Camera3D.new()
-	menu_world.add_child(eye)
-	eye.fov=52
-	eye.position=Vector3(1.48,2.44,6.45)
-	eye.look_at(Vector3(-1.68,1.05,0))
+	world.add_child(eye)
+	eye.fov=46
+	eye.position=Vector3(1.25,1.72,5.75)
+	eye.look_at(world.to_global(Vector3(-1.4,1.12,0)))
 	eye.current=true
 
 func _track(name):
@@ -174,9 +180,9 @@ func _effect(name):
 	if not has_display or Time.get_ticks_msec()<effect_clock.get(name,0): return
 	effect_clock[name]=Time.get_ticks_msec()+(40 if name=="kern" else 180)
 	var player=AudioStreamPlayer.new()
-	player.bus="Effects"
+	player.bus="Hits" if name in HITS else "Effects"
 	player.stream=clips[name]
-	player.volume_db=-17 if name in ["plopp","kern"] else -9
+	player.volume_db=LOUDNESS[name]
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
@@ -198,7 +204,7 @@ func _save_settings(choice:String,show_blood:bool):
 	options.set_value("ui","language",choice)
 	for channel in SOUND_BUSES:
 		var bus=AudioServer.get_bus_index(channel)
-		options.set_value("sound",channel,volume_percent(bus))
+		options.set_value("sound",channel+"_level",volume_percent(bus))
 		options.set_value("sound",channel+"_muted",AudioServer.is_bus_mute(bus))
 	return options.save(OPTIONS)==OK
 
@@ -243,6 +249,22 @@ func _pip_sound():
 	clip.data=bytes
 	return clip
 
+# Two soft wooden notes for a shot animal.
+func _hit_sound():
+	var clip=AudioStreamWAV.new()
+	clip.format=AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate=22050
+	var bytes=PackedByteArray()
+	bytes.resize(16000)
+	for i in 8000:
+		var sample=0.
+		for note in [[0.,330.],[.075,494.]]:
+			var t=i/22050.-note[0]
+			if t>0.: sample+=(sin(TAU*note[1]*t)+.22*sin(TAU*note[1]*3.9*t)*exp(-40.*t))*exp(-17.*t)*minf(1.,t*250.)
+		bytes.encode_s16(i*2,roundi(15000*sample))
+	clip.data=bytes
+	return clip
+
 func mute():
 	AudioServer.set_bus_mute(0,not AudioServer.is_bus_mute(0))
 	ui.update_mute()
@@ -274,7 +296,7 @@ func continue_solo():
 		ui.note("Spielstand konnte nicht geladen werden.")
 		return
 	_track("wiese" if building else ("finale" if mine.wave%5==0 else "welle"))
-	if building: ui.note(Waves.hint(mine.wave))
+	if building: _brief()
 
 func solo():
 	online=false
@@ -499,6 +521,7 @@ func launch():
 
 @rpc("authority","call_local","reliable")
 func _start(sides,world_seed):
+	loading.open()
 	_clear_game()
 	_hide_valley()
 	var me=multiplayer.get_unique_id()
@@ -506,13 +529,14 @@ func _start(sides,world_seed):
 	for i in bots: order.append(-i-1)
 	for i in sides.size():
 		if not multiplayer.is_server() and not sides[i].has(me): continue
-		var a=Arena.new()
+		var a=new_arena(sides.size() if multiplayer.is_server() else 1)
 		add_child(a)
 		a.position.x=i*340
 		a.setup(world_seed,i,sides[i],me,multiplayer.is_server(),order)
 		arenas.append(a)
 		if sides[i].has(me): mine=a
 	_play()
+	loading.close()
 
 func _hide_valley():
 	if is_instance_valid(menu_world):
@@ -539,6 +563,8 @@ func _play():
 		camera.hint.connect(ui.note)
 		camera.diving.connect(func(wet): AudioServer.set_bus_effect_enabled(0,filter_id,wet))
 		camera.watch(mine,me)
+		# Both teams of a duel start with the same towers.
+		camera.known=mine.Towers.WAVE.max() if duel else records.reached
 		celebration=Celebration.new()
 		mine.add_child(celebration)
 		ui.game()
@@ -567,14 +593,22 @@ func _phase(number,prep):
 	if prep:
 		_track("wiese")
 		if auto_wave: ready_for_wave()
-		ui.note(Waves.hint(number))
+		_brief()
 		if can_save(): checkpoint()
 	else:
 		_track("finale" if number%5==0 else "welle")
-		_effect("glocke")
-		if has_display and not paused: ui.announce_wave(number,mine.waiting)
+		mine.village.toll()
+		if mine.village.works("glockenturm"): _effect("glocke")
+		if has_display and not paused:
+			ui.announce_wave(number,mine.waiting)
+			# An early start skips the build phase and its banner.
+			if camera.introduced()>=0: ui.remind_tower(camera.introduced())
 		if records.new_wave(number) and celebration: celebration.play(number,true,false)
 		_record()
+
+func _brief():
+	ui.note(Waves.hint(mine.wave))
+	if has_display and not paused and camera.introduced()>=0: ui.announce_tower(camera.introduced())
 
 func toggle_auto_wave():
 	auto_wave=not auto_wave
@@ -698,12 +732,7 @@ func _finish(scores,personal={}):
 		var other=scores[1-mine.team][0]
 		title="Remis" if other==own[0] else ("Team gewinnt!" if own[0]>other else "Team verliert")
 	if has_display:
-		var eye=Camera3D.new()
-		mine.add_child(eye)
-		eye.position=Vector3(1.48,2.44,6.45)
-		eye.fov=52
-		eye.look_at(mine.to_global(Vector3(-1.68,1.05,0)))
-		eye.current=true
+		_portrait(mine)
 		AudioServer.set_bus_effect_enabled(0,filter_id,false)
 		camera.hide_preview()
 		camera.hands.hide()
@@ -755,6 +784,9 @@ func shop():
 	if state!="play": return
 	if shopping:
 		resume()
+		return
+	if not mine.village.works("markt"):
+		ui.note(mine.village.LOST.markt)
 		return
 	shopping=true
 	paused=true
@@ -808,7 +840,9 @@ func _unhandled_input(event):
 
 func _physics_process(dt):
 	if state!="play" or (paused and not online): return
-	if building: remaining=maxf(0.,remaining-dt)
+	if building:
+		remaining=maxf(0.,remaining-dt)
+		if remaining<=mine.village.WARNING: mine.village.toll()
 	if has_display:
 		if not paused and not ui.workshop: camera.update(dt)
 		var p=camera.player

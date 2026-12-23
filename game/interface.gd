@@ -31,6 +31,7 @@ var boss_bar
 var gift_row
 var gift_wave=0
 var wave_banner
+var banner_fade
 var wave_title
 var wave_count
 var launch
@@ -238,7 +239,7 @@ func multiplayer_menu():
 	empty_list.add_theme_constant_override("separation",10)
 	content.add_child(empty_list)
 	var cherries=TextureRect.new()
-	cherries.texture=preload("res://icon.svg")
+	cherries.texture=preload("res://icon.png")
 	cherries.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	cherries.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cherries.custom_minimum_size.y=90
@@ -487,7 +488,9 @@ func settings():
 func sound_menu():
 	menu("Sound","")
 	volume_control("Musik","Music")
-	volume_control("Soundeffekte","Effects")
+	volume_control("Regen und Donner","Weather")
+	volume_control("Schüsse und Treffer","Hits")
+	volume_control("Andere Geräusche","Effects")
 	mute_button=button(stack,"",main.mute)
 	update_mute()
 	label(stack,"Musik mit Eleven Music von ElevenLabs",15,MINT)
@@ -625,11 +628,15 @@ func lobby():
 	else: button(stack,"Warten auf den Host" if mine.ready else "Bereit",main.ready_lobby,true)
 	button(stack,"Verlassen",main.leave)
 
-func badge(anchor,at,extent,text,size=18,color=PAPER):
-	var l=label(root,text,size,color,true)
+func plate(parent,text,size,color=PAPER):
+	var l=label(parent,text,size,color,true)
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_stylebox_override("normal",style(DARK,15,10))
+	return l
+
+func badge(anchor,at,extent,text,size=18,color=PAPER):
+	var l=plate(root,text,size,color)
 	fill(l,anchor,at,extent)
 	return l
 
@@ -658,27 +665,26 @@ func game():
 	life.add_theme_font_size_override("font_size",17)
 	fill(life,Vector2.ZERO,Vector2(22,18),Vector2(254,46))
 	cash=badge(Vector2(1,0),Vector2(-302,18),Vector2(280,46),"",17,YELLOW)
-	lineup=wave_text(root,15)
+	lineup=badge(Vector2(1,0),Vector2(-302,71),Vector2(280,33),"",14)
 	lineup.grow_horizontal=Control.GROW_DIRECTION_BEGIN
-	fill(lineup,Vector2(1,0),Vector2(-302,71),Vector2(280,33))
 	stats=badge(Vector2.ZERO,Vector2(22,71),Vector2(254,33),"",14)
-	dog_status=wave_text(root,16,YELLOW)
-	fill(dog_status,Vector2.ZERO,Vector2(22,113),Vector2(254,24))
+	dog_status=badge(Vector2.ZERO,Vector2(22,118),Vector2(254,46),"",14,YELLOW)
+	dog_status.get_theme_stylebox("normal").content_margin_bottom=16
 	dog_meter=ProgressBar.new()
 	dog_meter.show_percentage=false
 	dog_meter.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	dog_meter.add_theme_stylebox_override("background",style(INK,5,0))
 	dog_meter.add_theme_stylebox_override("fill",style(YELLOW,5,0))
 	root.add_child(dog_meter)
-	fill(dog_meter,Vector2.ZERO,Vector2(29,141),Vector2(240,7))
+	fill(dog_meter,Vector2.ZERO,Vector2(36,150),Vector2(226,6))
 	var shop=hud_button(root,"Festladen   G",main.shop,142)
-	fill(shop,Vector2(1,0),Vector2(-164,111),Vector2(142,44))
-	boss_bar=wave_text(root,18,PINK)
-	fill(boss_bar,Vector2(.5,0),Vector2(-242,111),Vector2(484,30))
+	fill(shop,Vector2(1,0),Vector2(-164,118),Vector2(142,44))
+	boss_bar=badge(Vector2(.5,0),Vector2(-190,118),Vector2(380,33),"",16,PINK)
+	boss_bar.grow_horizontal=Control.GROW_DIRECTION_BOTH
 	gift_row=row(root,7)
 	gift_row.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	gift_row.grow_horizontal=Control.GROW_DIRECTION_BOTH
-	fill(gift_row,Vector2(.5,0),Vector2(0,157),Vector2(0,0))
+	fill(gift_row,Vector2(.5,0),Vector2(0,167),Vector2(0,0))
 	gift_wave=0
 	for l in [cash,stats]: l.mouse_filter=Control.MOUSE_FILTER_STOP
 
@@ -686,7 +692,7 @@ func game():
 	controls.alignment=BoxContainer.ALIGNMENT_CENTER
 	controls.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	fill(controls,Vector2(.5,0),Vector2(-310,18),Vector2(620,46))
-	phase=wave_text(controls,20)
+	phase=plate(controls,"",17)
 	phase.custom_minimum_size.x=312
 	launch=hud_button(controls,"",main.ready_for_wave,139)
 	for state in ["normal","hover","pressed"]:
@@ -710,8 +716,7 @@ func game():
 	mode=hud_button(ribbon,"",main.camera.toggle,119)
 	for i in ICONS.size():
 		var action=main.camera.SHORTCUTS[i]
-		var b=hud_button(ribbon,str(i+1),main.camera.select.bind(action),76)
-		b.icon=load("res://icons/%s.svg"%ICONS[i])
+		var b=hud_button(ribbon,"",main.camera.select.bind(action),76)
 		b.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		b.expand_icon=true
 		b.add_theme_constant_override("icon_max_width",38)
@@ -719,8 +724,11 @@ func game():
 		b.add_theme_font_size_override("font_size",14)
 		b.add_theme_stylebox_override("pressed",style(YELLOW,10,5))
 		b.add_theme_color_override("font_pressed_color",INK)
+		b.add_theme_stylebox_override("disabled",style(INK,10,5))
+		b.add_theme_color_override("font_disabled_color",MINT)
 		b.accessibility_name=tr(main.mine.TOOLS[action])
 		tools.append(b)
+		_face(i)
 	wheel=label(ribbon,"",14,MINT,true)
 	wheel.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	wheel.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -744,10 +752,9 @@ func game():
 	marker.add_theme_constant_override("outline_size",5)
 	marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	fill(marker,Vector2(.5,.5),Vector2(-16,-20),Vector2(32,40))
-	tower_prompt=wave_text(root,18,YELLOW)
-	fill(tower_prompt,Vector2(.5,.5),Vector2(-216,36),Vector2(432,28))
-	egg_time=wave_text(root,16,YELLOW)
-	fill(egg_time,Vector2(.5,1),Vector2(-96,-151),Vector2(192,28))
+	tower_prompt=badge(Vector2(.5,.5),Vector2(-90,36),Vector2(180,33),"",16,YELLOW)
+	tower_prompt.grow_horizontal=Control.GROW_DIRECTION_BOTH
+	egg_time=badge(Vector2(.5,1),Vector2(-70,-157),Vector2(140,33),"",14,YELLOW)
 	pick(main.camera.slot)
 
 func inspect_tower(uid):
@@ -765,6 +772,13 @@ func close_workshop():
 	workshop=null
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if main.camera.overhead else Input.MOUSE_MODE_CAPTURED
 
+## A closed tower only shows the wave which brings it.
+func _face(i):
+	var first=main.camera.opens(main.camera.SHORTCUTS[i])
+	tools[i].disabled=first>0
+	tools[i].text=tr("Welle %d")%first if first else str(i+1)
+	tools[i].icon=null if first else load("res://icons/%s.png"%ICONS[i])
+
 func pick(slot):
 	var selected=main.camera.SHORTCUTS.find(1 if slot==2 else slot)
 	for i in tools.size():
@@ -781,16 +795,33 @@ func note(text):
 	timer=3.
 
 func announce_wave(number,count):
-	wave_title.text=tr("Welle %d")%number
-	wave_count.text=tr("%d Gegner")%count
-	if main.Waves.special(number):
-		wave_count.text+="   ·   "+tr(main.Waves.title(number))
+	var detail=tr("%d Gegner")%count
+	if main.Waves.special(number): detail+="   ·   "+tr(main.Waves.title(number))
+	_announce(tr("Welle %d")%number,detail,1.7)
+
+func announce_tower(base):
+	var text=_introduction(base)
+	_announce(text[0],text[1],6.)
+
+func remind_tower(base):
+	note("   ·   ".join(_introduction(base)))
+
+## A new tower, how to pick it and what it is good for.
+func _introduction(base):
+	var number=main.camera.SHORTCUTS.find(main.mine.TOWER_ACTIONS[base])+1
+	return [tr("Neu: %s")%tr(main.mine.Towers.NAMES[base]),
+		tr("Taste %d   ·   %s")%[number,tr(main.mine.Towers.HINTS[base])]]
+
+func _announce(title,detail,seconds):
+	wave_title.text=title
+	wave_count.text=detail
 	wave_banner.modulate.a=1.
 	wave_banner.show()
-	var tween=wave_banner.create_tween()
-	tween.tween_interval(1.7)
-	tween.tween_property(wave_banner,"modulate:a",0.,.8)
-	tween.tween_callback(wave_banner.hide)
+	if banner_fade: banner_fade.kill()
+	banner_fade=wave_banner.create_tween()
+	banner_fade.tween_interval(seconds)
+	banner_fade.tween_property(wave_banner,"modulate:a",0.,.8)
+	banner_fade.tween_callback(wave_banner.hide)
 
 func update(dt):
 	if timer>0:
@@ -806,11 +837,14 @@ func update(dt):
 	life.text=tr("Kirschschüssel    %d / %d")%[a.hp,a.bowl_limit]
 	life.add_theme_color_override("font_color",PINK if a.hp<200 else PAPER)
 	stats.text=tr("Kraft %d     ·     Diebe erwischt %d")%[maxi(0,p.hp),a.defeats]
+	if p.hp<100 and p.down<=0 and a.village.warm(p.at): stats.text=tr("Kraft %d     ·     Die Backstube stärkt dich")%maxi(0,p.hp)
 	if main.duel: stats.text=tr("Kraft %d   ·   Rivale %d")%[maxi(0,p.hp),main.opponent]
 	cash.text=tr("Marken %d    ·    %.1f m³ Erde")%[p.gold,p.earth]
 	mode.text="V   Zurück" if main.camera.overhead else "V   Draufsicht"
 	wheel.text="Rad   Zoom" if main.camera.overhead else "Rad   Werkzeug"
 	_combat_info(a,p)
+	for i in tools.size():
+		if tools[i].disabled!=(main.camera.opens(main.camera.SHORTCUTS[i])>0): _face(i)
 	phase.text=tr("Welle %d   ·   ")%a.wave
 	var next=main.available_wave(a)
 	launch.visible=next>0
@@ -823,8 +857,10 @@ func update(dt):
 	lineup.visible=next>0
 	if main.building:
 		lineup.text=tr("%d Gegner")%a.wave_size(a.wave)+"  ·  "+tr(main.Waves.title(a.wave))
-		var approach=["Hohlweg","Dorf","Kirschhang"][a.lane] if a.gate_count()==1 else tr("%d Wege")%a.gate_count()
-		phase.text+=tr("%s   ·   %d s")%[tr(approach),ceili(main.remaining)]
+		var lanes=a.village.approach()
+		var approach=tr("Richtung unbekannt") if lanes.is_empty() else (tr("Alle drei Wege") if lanes.size()==3 else
+			"  +  ".join(lanes.map(func(i): return tr(a.village.LANES[i]))))
+		phase.text+=tr("%s   ·   %d s")%[approach,ceili(main.remaining)]
 	else:
 		phase.text+=tr("Diebe übrig  ·  %d")%(a.waiting+a.enemies.size())
 		if next: lineup.text=tr("Danach   ·   %s")%tr(main.Waves.title(next))
@@ -832,7 +868,11 @@ func update(dt):
 	marker.visible=not main.camera.overhead and not workshop
 	egg_time.visible=slot==0 and p.next_egg>a.age and not workshop
 	if egg_time.visible: egg_time.text=tr("Ei in %.1f s")%(ceilf((p.next_egg-a.age)*10.)*.1)
-	tower_prompt.visible=false
+	var plot=a.village.plot(p.at) if p.down<=0 and not main.camera.overhead and not workshop else -1
+	tower_prompt.visible=plot>=0
+	if plot>=0:
+		var kind=a.village.sites[plot].kind
+		tower_prompt.text=tr("E   ·   %s aufbauen   ·   %d Marken")%[tr(a.village.TITLES[kind]),a.village.PRICE[kind]]
 	var hit=slot==0 and p.shooting and p.impact
 	marker.text="×" if hit else "+"
 	marker.modulate=YELLOW if hit else Color.WHITE
@@ -843,14 +883,16 @@ func update(dt):
 	if index==0 and p.worn.z: info=tr(a.fair.TITLES[p.worn.z-1])
 	var affordable=true
 	var tower=a.TOWER_ACTIONS.find(index)
-	if tower>=0:
+	var first=main.camera.opens(index)
+	if first: info+="  ·  "+tr("Ab Welle %d")%first
+	elif tower>=0:
 		var cost=a.COST[tower]
 		info+=tr("  ·  %d Marken")%cost
 		affordable=p.gold>=cost
 		if not affordable: info+=tr(" (es fehlen %d)")%(cost-p.gold)
 	var tip=USAGE[index]
 	if not hovered:
-		if main.camera.overhead and main.camera.break_in: tip="Am roten Punkt brechen die Diebe durch"
+		if main.camera.overhead and main.camera.break_in: tip="Bei der Diebesfratze brechen sie durch"
 		if main.camera.foundation: tip="Achtung, hier könnte ein Fundament wegbrechen"
 		if main.camera.error and affordable: tip=main.camera.error
 	if index in [1,2] and not hovered and main.camera.overhead and not main.camera.break_in:
@@ -903,6 +945,7 @@ func _combat_info(a,p):
 			var title=tr("Kirschriese") if e.kind==10 else tr("Tante Einmach")
 			boss_bar.text=title+("    "+tr("Phase %d")%(1+e.stage) if e.kind==10 else "")+"    %d / %d"%[ceili(e.hp),e.full]
 			break
+	boss_bar.visible=boss_bar.text!=""
 	var due=p.next_bonus if a.cleared>=p.next_bonus else 0
 	if gift_wave!=due:
 		gift_wave=due

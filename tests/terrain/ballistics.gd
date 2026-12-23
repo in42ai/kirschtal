@@ -46,23 +46,23 @@ func flat_ground() -> void:
 
 
 func _initialize() -> void:
-	land.setup(1771)
+	land.setup(1771,preload("res://map.gd").SOIL)
 	flat_ground()
 	check(land.ballistic_hits(Vector3.ZERO,PackedVector3Array(),GRAVITY).is_empty(), "Empty batch")
 	var rim := Vector3(111,land.height_at(111,0)+3,0)
 	check(trace(rim,Vector3.RIGHT*9).w==-1, "Arc left the map")
 
-	var x := 6.25
-	var z := -29.75
+	var x := -18.25
+	var z := -60.25
 	var slope := Vector3(land.height_at(x-.04,z)-land.height_at(x+.04,z),.08,
 			land.height_at(x,z-.04)-land.height_at(x,z+.04)).normalized()
 	var bank := trace(Vector3(x,land.height_at(x,z)+1,z))
 	check(absf(bank.w-descent(1))<.0005 and Vector3(bank.x,bank.y,bank.z).dot(slope)>.999, "Gorge bank")
 
-	var water := trace(Vector3(26,.75,33),Vector3(3,2,1))
+	var water := trace(Vector3(0,.75,73),Vector3(3,2,1))
 	check(water.y==1 and absf(water.w-descent(1.75,2))<.0005, "Water surface")
-	var submerged := trace(Vector3(26,-1.5,33),Vector3.UP*6)
-	check(absf(submerged.w-descent(-1.5-land.height_at(26,33),6))<.0005, "Underwater launch must hit the lake bed")
+	var submerged := trace(Vector3(0,-1.5,73),Vector3.UP*6)
+	check(absf(submerged.w-descent(-1.5-land.height_at(0,73),6))<.0005, "Underwater launch must hit the lake bed")
 
 	# Tracing reads edits immediately, before any render mesh or physics update.
 	land.edit(Vector3.ZERO,2,false,false)

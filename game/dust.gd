@@ -217,7 +217,7 @@ static func warning(arena:Node3D,at:Vector3,seconds:float):
 	sound.stream=_creak
 	sound.position=at
 	sound.unit_size=18.
-	sound.max_db=-5.
+	sound.max_db=-14.
 	sound.pitch_scale=rng.randf_range(.9,1.1)
 	cracks.add_child(sound)
 	sound.play()

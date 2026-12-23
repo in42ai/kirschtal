@@ -1,8 +1,8 @@
-"""Cut the authored wall skins and timbers at their joints, retaining vertex paint."""
+"""Cut the authored wall skins and timbers at their joints, retaining paint and surface."""
 import bmesh
 
 from forms import Part, V
-from village import SIDES
+from kit import SIDES
 
 
 # Cut positions in the source models' local coordinates (Blender Z up).
@@ -19,6 +19,12 @@ WALLS = {
 BREAKABLE = set(TRUNKS) | set(WALLS) | {"markt", "aussicht"}
 
 
+def layers(mesh):
+    own = mesh.verts.layers
+    return (own.float_color["Color"], own.float_vector["normal"],
+            own.float_vector["grain"], own.float_vector["strip"])
+
+
 def sections(part):
     marks = part.sections + [(None, len(part.points), len(part.faces))]
     assert marks[0][1] == 0
@@ -27,12 +33,17 @@ def sections(part):
         if name not in groups:
             groups[name] = bmesh.new()
             groups[name].verts.layers.float_color.new("Color")
+            for extra in ("normal", "grain", "strip"):
+                groups[name].verts.layers.float_vector.new(extra)
         mesh = groups[name]
-        colors = mesh.verts.layers.float_color.active
+        colors, normal, grain, strip = layers(mesh)
         vertices = []
         for i in range(start, stop):
             v = mesh.verts.new(part.points[i]+part.origin)
             v[colors] = part.colors[4*i:4*i+4]
+            v[normal] = part.normals[i] or (0, 0, 0)
+            v[grain] = part.grain[i]
+            v[strip] = (part.slots[i], part.sway[i], 0)
             vertices.append(v)
         for i in range(face, end):
             polygon = mesh.faces.new([vertices[j-start] for j in part.faces[i]])
@@ -94,11 +105,16 @@ def fracture(kind):
             if name not in pieces:
                 pieces[name] = Part(name)
             out = pieces[name]
-            colors = mesh.verts.layers.float_color.active
+            colors, normal, grain, strip = layers(mesh)
             for vert in mesh.verts:
                 vert.index = len(out.points)
                 out.points.append(vert.co.copy())
                 out.colors.extend(vert[colors])
+                # A cut can only fall between points of the same surface.
+                out.slots.append(round(vert[strip].x))
+                out.sway.append(vert[strip].y)
+                out.grain.append(tuple(vert[grain]))
+                out.normals.append(tuple(vert[normal].normalized()) if vert[normal].length > .01 else None)
             for face in mesh.faces:
                 out.faces.append(tuple(v.index for v in face.verts))
                 out.smooth.append(face.smooth)

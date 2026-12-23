@@ -2,6 +2,7 @@ extends SceneTree
 ## scripts/godot --headless --script ../tests/terrain/terrain.gd
 
 const Terrain = preload("res://terrain/terrain.gd")
+const Map = preload("res://map.gd")
 const SEED := 1771
 
 var failures := 0
@@ -35,10 +36,11 @@ func run() -> void:
 	print("Created terrain in ", (Time.get_ticks_usec() - start) / 1000.0, "ms")
 	check(land.section_hashes().size() == 196, "Wrong section count")
 	check(land.height_at(0,0) == 0.0, "Lawn must be at 0 m")
-	check(land.height_at(0,-30) == 1.5, "Incorrect gorge")
-	for x in [-9,9]:
-		for z in range(-32,-27):
-			check(land.height_at(x,z) == 9.0, "Bad bridge approach")
+	var bed := land.height_at(Map.BRIDGE.x,Map.BRIDGE.z)
+	check(absf(bed-1.7) < 0.1, "Incorrect gorge")
+	for x in [-13,13]:
+		for z in range(-2,3):
+			check(land.height_at(Map.BRIDGE.x+x,Map.BRIDGE.z+z) == Map.BRIDGE.y, "Bad bridge approach")
 	var original := land.checksum()
 	var c := Vector3(8,0,0)
 	var volume := land.preview_edit(c, 2.0, false)
@@ -50,8 +52,8 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check_collision(c.x,c.z,-2)
-	check_collision(-9,-30,9)
-	check_collision(0,-30,1.5)
+	check_collision(Map.BRIDGE.x-13,Map.BRIDGE.z,Map.BRIDGE.y)
+	check_collision(Map.BRIDGE.x,Map.BRIDGE.z,bed)
 
 	# Dig a cave below an intact upper floor, then undercut a raised pillar.
 	land.edit(Vector3(-8,-3,0), 1.75, false)
@@ -59,6 +61,20 @@ func run() -> void:
 	check(layers.size() == 4 and layers[-1] == INF and layers[2] == 0, "Overhang lost")
 	check(land.floor_at(-8,-2,0) < -4.5, "Wrong floor under overhang")
 	check(land.floor_at(-8,-8,0) == -INF, "Found a floor inside bedrock")
+	# Neither the shovel nor an explosion carves the bedrock.
+	var pit := Vector2(14,16)
+	var rock := land.voxels.bedrock_at(pit.x,pit.y)
+	check(rock > -23 and rock < -19.5, "Bedrock at %.2f m" % rock)
+	for y in range(0,-24,-1):
+		land.edit(Vector3(pit.x,y,pit.y), 2.4, false)
+	land.edit(Vector3(pit.x,rock,pit.y), 4.0, false)
+	check(absf(land.floor_at(pit.x,0,pit.y) - rock) < .001, "Dug through the bedrock")
+	check(land.preview_edit(Vector3(pit.x,rock,pit.y), 1.65, false) == 0.0, "Bedrock yields soil")
+	await physics_frame
+	await physics_frame
+	var fall := PhysicsRayQueryParameters3D.create(Vector3(pit.x,10,pit.y), Vector3(pit.x,-30,pit.y))
+	var landing := root.world_3d.direct_space_state.intersect_ray(fall)
+	check(not landing.is_empty() and absf(landing.position.y - rock) < .1, "Nothing to stand on")
 	land.changed.connect(func(_center,_radius): notices += 1)
 	land.begin_batch()
 	for i in 5:

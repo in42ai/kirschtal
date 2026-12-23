@@ -4,6 +4,8 @@ extends RefCounted
 
 const MODELS=["muehle","gelee","besen","brause","bienenstock","eis","chili","box","ventilator","banane"]
 const PRICE=[40,50,45,75]
+# Newcomers meet the towers one after the other, from these waves on.
+const WAVE=[1,2,3,4]
 const ATTACK=[18,9,24,49]
 const DELAY=[.54,1.25,.68,3.8]
 const REACH=[15,10,19,17]

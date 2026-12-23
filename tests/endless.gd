@@ -76,6 +76,8 @@ func run():
 	records.begin("Solo")
 	check(not records.new_wave(10) and records.new_wave(11) and not records.new_wave(12),"One notification when beating the previous run")
 	check(records.best("Koop").is_empty(),"Separate categories")
+	records.begin("Koop")
+	check(records.previous==0 and records.reached==10,"Experience counts across categories")
 	game.leave()
 	game.local_party()
 	game.set_mode(true)

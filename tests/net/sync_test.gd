@@ -67,7 +67,7 @@ class Probe extends Node:
 			a.setup(181, i, SIDES[i], me, me == 1)
 			if a.roster.has(3):
 				var swimmer = a.roster[3]
-				swimmer.at = Vector3(26, -2.23, 33)
+				swimmer.at = Vector3(0, -2.23, 73)
 				swimmer.body.position = swimmer.at
 			arenas.append(a)
 			if a.local_side: local = a
@@ -135,7 +135,7 @@ class Probe extends Node:
 			local.roster[me].body.position.x += 4
 		if me == 1 and age < 2 and age + dt >= 2:
 			var fallen = local.roster[2]
-			fallen.body.position.y = -12
+			fallen.body.position.y = local.BOTTOM - 2.0
 			fallen.body.velocity.y = -48
 		age += dt
 		var move := Vector3.RIGHT if me == 2 and age < .5 else Vector3.ZERO
@@ -171,7 +171,9 @@ class Probe extends Node:
 		elif not local.tower_results.is_empty():
 			_failed("Received other team's tower statistics")
 			return
-		if local.wildlife.positions.has(local.team) or not local.wildlife.positions.has(1 - local.team):
+		# Falling rubble makes animals hide for a moment. Only a hit keeps them away for longer.
+		var hunted := [0,1].filter(func(id): return local.wildlife.paths[id].get("return_at",0.) >= local.wildlife.RESPAWN)
+		if hunted != [local.team]:
 			_failed("Animal hit applied to the wrong arena")
 			return
 		if saw_seed != (me != 4) or saw_egg != (me == 4) or not local.fruit.eggs.is_empty():

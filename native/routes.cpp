@@ -7,6 +7,7 @@
 using namespace godot;
 
 void Routes::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("set_bridge", "center", "reach"), &Routes::set_bridge);
     ClassDB::bind_method(D_METHOD("set_bridge_sections", "mask"), &Routes::set_bridge_sections);
     ClassDB::bind_method(D_METHOD("set_walkways", "cells"), &Routes::set_walkways);
     ClassDB::bind_method(D_METHOD("set_brush", "center", "radius", "add"), &Routes::set_brush);
@@ -30,28 +31,39 @@ void Routes::set_walkways(PackedVector3Array cells) {
     }
 }
 
-// Bake the same polylines as the ground shader once. A shortcut across the
-// grass is allowed, but a diversion along the smooth road costs less time.
+// Bake the centre lines of the roads once. A shortcut across the grass is allowed,
+// but a diversion along the smooth road costs less time.
 void Routes::set_lanes(Array lanes) {
     road_cost.fill(168);
+    flow.fill(Vector2());
+    std::vector<float> nearest(N*N, 6.f);
     for (int l = 0; l < lanes.size(); ++l) {
-        Array lane = lanes[l];
+        const PackedVector2Array lane = lanes[l];
         for (int i = 1; i < lane.size(); ++i) {
-            Vector2 a = lane[i-1], b = lane[i];
-            int samples = std::max(1, int(std::ceil(a.distance_to(b) * 2)));
-            for (int j = 0; j <= samples; ++j) {
-                Vector2 p = a.lerp(b, float(j) / samples);
-                int x0 = int(std::round(p.x)) + ORIGIN, z0 = int(std::round(p.y)) + ORIGIN;
-                for (int z = std::max(0,z0-3); z <= std::min(N-1,z0+3); ++z) {
-                    for (int x = std::max(0,x0-3); x <= std::min(N-1,x0+3); ++x) {
-                        auto &cost = road_cost[z*N + x];
-                        float d = Vector2(x-ORIGIN,z-ORIGIN).distance_to(p);
-                        cost = std::min<int>(cost, int(24 * d * d));
-                    }
+            const Vector2 a = lane[i-1], b = lane[i];
+            const int x0 = int(std::round(b.x)) + ORIGIN, z0 = int(std::round(b.y)) + ORIGIN;
+            for (int z = std::max(0,z0-6); z <= std::min(N-1,z0+6); ++z) {
+                for (int x = std::max(0,x0-6); x <= std::min(N-1,x0+6); ++x) {
+                    const int col = z*N + x;
+                    const Vector2 p(x-ORIGIN, z-ORIGIN);
+                    const Vector2 ab = b-a;
+                    const float t = std::clamp((p-a).dot(ab) / ab.length_squared(), 0.f, 1.f);
+                    const float d = p.distance_to(a + ab*t);
+                    if (d >= nearest[col]) continue;
+                    nearest[col] = d;
+                    const float verge = std::max(0.f, d - 2.2f);
+                    road_cost[col] = uint8_t(std::min(168.f, 2*d*d + 24*verge*verge));
+                    // Lanes are listed from the bowl to the rim.
+                    flow[col] = d < 3.2f ? (a-b).normalized() : Vector2();
                 }
             }
         }
     }
+}
+
+void Routes::set_bridge(Vector3 center, int reach) {
+    bridge_center = center;
+    bridge_reach = reach;
 }
 
 void Routes::set_brush(Vector3 center, float radius, bool add) {
@@ -60,9 +72,13 @@ void Routes::set_brush(Vector3 center, float radius, bool add) {
     brush_add = add;
 }
 
+int Routes::column(Vector3 pos) const {
+    return std::clamp(int(std::round(pos.x)) + ORIGIN, 0, N - 1)
+         + std::clamp(int(std::round(pos.z)) + ORIGIN, 0, N - 1) * N;
+}
+
 int Routes::near_node(Vector3 pos) const {
-    int col = std::clamp(int(std::round(pos.x)) + ORIGIN, 0, N - 1)
-            + std::clamp(int(std::round(pos.z)) + ORIGIN, 0, N - 1) * N;
+    const int col = column(pos);
     int best = first[col];
     for (int i = best + 1; i < first[col + 1]; ++i) {
         if (std::abs(nodes[i].pos.y - pos.y) < std::abs(nodes[best].pos.y - pos.y)) best = i;
@@ -88,22 +104,23 @@ void Routes::rebuild(Ref<Voxels> land, PackedVector3Array obstacles, bool bridge
         const int x = col % N - ORIGIN, z = col / N - ORIGIN;
         // Interpolate density crossings directly on the half-metre sample lattice.
         const int u = Voxels::ORIGIN + x * 2, v = Voxels::ORIGIN + z * 2;
-        float floor = -10;
+        float floor = -Voxels::DEPTH;
         int prev = land->density(u, 0, v);
-        for (int i = 1; i <= 96; ++i) {
+        for (int i = 1; i < Voxels::H; ++i) {
             int value = land->density(u, i, v);
             if ((prev >= 0) != (value >= 0)) {
-                float y = (i - 1 + float(prev) / (prev - value)) * 0.5f - 10;
+                float y = (i - 1 + float(prev) / (prev - value)) * 0.5f - Voxels::DEPTH;
                 if (prev >= 0) floor = y;
                 else if (y - floor >= 1.65f) nodes.push_back({Vector3(x, floor, z), y});
             }
             prev = value;
         }
-        // The bank landings at ±9 stay in place when individual strips fall.
-        if (bridge && std::abs(x) <= 9 && std::abs(z + 30) <= 2 &&
-                (std::abs(x) == 9 || (bridge_sections & (1 << (x + 8))))) {
-            if (floor + 1.65f <= 8) nodes.push_back({Vector3(x, floor, z), 8});
-            floor = std::max(floor, 9.0f);
+        // The landings on both banks stay in place when individual strips fall.
+        const int along = x - int(bridge_center.x), deck = int(bridge_center.y);
+        if (bridge && std::abs(along) <= bridge_reach && std::abs(z - int(bridge_center.z)) <= 2 &&
+                (std::abs(along) == bridge_reach || (bridge_sections & (1 << (along + bridge_reach-1))))) {
+            if (floor + 1.65f <= deck-1) nodes.push_back({Vector3(x, floor, z), float(deck-1)});
+            floor = std::max(floor, float(deck));
         }
         if (!walkways.empty() && walkways[col] > floor) {
             const float top = walkways[col];
@@ -158,8 +175,8 @@ void Routes::rebuild(Ref<Voxels> land, PackedVector3Array obstacles, bool bridge
                 // or through a roof between the graph nodes.
                 int mx = Voxels::ORIGIN + int(from.pos.x + to.pos.x);
                 int mz = Voxels::ORIGIN + int(from.pos.z + to.pos.z);
-                int feet = int(std::ceil(20 + from.pos.y + to.pos.y + 1.15f));
-                for (int y = feet; y <= std::min(feet+2, 96); ++y) {
+                int feet = int(std::ceil(Voxels::DEPTH*2 + from.pos.y + to.pos.y + 1.15f));
+                for (int y = feet; y <= std::min(feet+2, Voxels::H-1); ++y) {
                     if (land->density(mx,y,mz) >= 0) ++work;
                 }
                 if (to.block >= 0) work += 8;
@@ -175,17 +192,56 @@ void Routes::rebuild(Ref<Voxels> land, PackedVector3Array obstacles, bool bridge
 }
 
 bool Routes::on_road(Vector3 pos) const {
-    int x = std::clamp(int(std::round(pos.x)) + ORIGIN, 0, N - 1);
-    int z = std::clamp(int(std::round(pos.z)) + ORIGIN, 0, N - 1);
-    return road_cost[z*N + x] < 72;
+    return road_cost[column(pos)] < 72;
+}
+
+// On an open road everyone keeps to their own side of it instead of queuing up on its
+// centre line. That holds while the cells ahead are level and free, and while the goal is
+// as close from there as the direct walk promises. A longer way means something thin is
+// in between, a wall or a ditch, and then the graph knows the way round.
+// Two rules keep walkers from pacing up and down: every cell on the way is closer to the
+// goal than this one, and the road does not lead back against the graph's next step. Below
+// 135 degrees between the two, all steps from this cell share a direction out of it.
+bool Routes::open_road(int index, Vector3 pos, Vector3 &ahead) const {
+    const auto &from = nodes[index];
+    const int col = column(from.pos);
+    if (flow[col] == Vector2()) return false;
+    const Vector3 next = nodes[from.next].pos - from.pos;
+    if (flow[col].dot(Vector2(next.x, next.z)) < -.5f) return false;
+    ahead = pos + Vector3(flow[col].x, 0, flow[col].y) * 1.5f;
+    ahead.y = from.pos.y;
+    const int goal = column(ahead);
+    if (goal == col) return false;
+    const int x0 = col % N, z0 = col / N, x1 = goal % N, z1 = goal / N;
+    const int sx = x1 < x0 ? -1 : 1, sz = z1 < z0 ? -1 : 1;
+    int64_t walk[2] = {0, 0}; // First along x, first along z.
+    for (int z = z0; z != z1+sz; z += sz) {
+        for (int x = x0; x != x1+sx; x += sx) {
+            const int cell = z*N + x;
+            const auto &node = nodes[near_node(Vector3(x-ORIGIN, from.pos.y, z-ORIGIN))];
+            if (node.block >= 0 || std::abs(node.pos.y - from.pos.y) > .7f) return false;
+            if (cell != col && node.cost >= from.cost) return false;
+            if (cell == goal) {
+                ahead.y = node.pos.y;
+                continue;
+            }
+            if (z == z0 || x == x1) walk[0] += 10 + road_cost[cell];
+            if (x == x0 || z == z1) walk[1] += 10 + road_cost[cell];
+        }
+    }
+    const auto &to = nodes[near_node(ahead)];
+    return from.cost - to.cost <= std::max(walk[0], walk[1]) + 6;
 }
 
 // w = 0 for walking, -1 for digging, or the one-based index of an obstruction.
 Vector4 Routes::step(Vector3 pos) const {
     ERR_FAIL_COND_V(nodes.empty(), Vector4());
-    const auto &from = nodes[near_node(pos)];
+    const int index = near_node(pos);
+    const auto &from = nodes[index];
     if (from.next < 0) return Vector4();
     const auto &to = nodes[from.next];
+    Vector3 ahead;
+    if (!from.work && open_road(index, pos, ahead)) return Vector4(ahead.x, ahead.y, ahead.z, 0);
     return Vector4(to.pos.x, to.pos.y, to.pos.z, to.block >= 0 ? to.block + 1 : (from.work ? -1 : 0));
 }
 

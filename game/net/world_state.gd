@@ -290,5 +290,6 @@ static func restore(a, state: Dictionary, solo := false) -> bool:
 		if solo: _restore_solo(a, state.solo)
 		_restore_actors(a, state)
 		a.rebuild()
+		a.village.refresh()
 	a.set_block_signals(blocked)
 	return ok

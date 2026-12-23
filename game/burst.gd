@@ -170,6 +170,8 @@ func _toss(parent,mesh:Mesh,velocity:Vector3):
 	body.collision_layer=0
 	body.collision_mask=1
 	body.physics_material_override=bounce
+	# Bird wings are thinner than one step of their fall.
+	body.continuous_cd=true
 	body.linear_velocity=velocity
 	body.angular_velocity=velocity.cross(Vector3.UP)*3.
 	var art=MeshInstance3D.new()

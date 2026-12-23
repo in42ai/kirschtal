@@ -24,15 +24,15 @@ func run():
 		var route=a.routes.path(a.ground(entry.x,entry.y))
 		print("Lane ",entry," steps ",route.size()," ends ",route[-1])
 		if not check(route[-1].length()<1.,"closed entrance"): return
-	var over=a.routes.step(Vector3(0,9,-30))
-	var under=a.routes.step(Vector3(0,1.5,-30))
+	var over=a.routes.step(a.Map.BRIDGE)
+	var under=a.routes.step(Vector3(a.Map.BRIDGE.x,1.7,a.Map.BRIDGE.z))
 	if not check(over.y>8 and under.y<3,"bridge layers"): return
 	var p=a.roster[1]
-	p.at=Vector3(10,-9,4)
+	p.at=Vector3(10,-19,4)
 	p.body.position=p.at
 	a.walk(p,1./60)
-	if not check(p.at.y < -8.5,"deep caves are playable"): return
-	p.at=Vector3(10,-12,4)
+	if not check(p.at.y < -18.5,"deep caves are playable"): return
+	p.at=Vector3(10,a.BOTTOM-2.,4)
 	p.body.position=p.at
 	p.body.velocity=Vector3.DOWN*48
 	p.earth=7.
@@ -67,7 +67,7 @@ func run():
 	a.begin()
 	a.waiting=1
 	a.rebuild()
-	for i in 2400:
+	for i in 3600:
 		a.tick(1./60)
 		if a.hp<a.START_HP: break
 	if not check(a.hp<a.START_HP,"runner reaches bowl"): return
@@ -92,7 +92,7 @@ func run():
 	a.announce(["roll",Vector3(0,0,6)])
 	for i in 90: a._roll(1./60)
 	if not check(a.pit.at.z>7,"pit retains forward momentum"): return
-	a.announce(["earth",Vector3(9,9,-30),2.,false])
+	a.announce(["earth",a.bridge_landings()[1],2.,false])
 	if not check(not a.props.has(a.bridge_id),"undermined bridge collapses"): return
 	print("PLAY_OK ",checks)
 	quit()

@@ -1,5 +1,6 @@
 #include "voxels.h"
 #include <godot_cpp/classes/mesh.hpp>
+#include <godot_cpp/core/math.hpp>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -11,12 +12,14 @@
 using namespace godot;
 
 void Voxels::_bind_methods() {
-    ClassDB::bind_method(D_METHOD("setup", "seed"), &Voxels::setup);
+    ClassDB::bind_method(D_METHOD("setup", "seed", "map"), &Voxels::setup);
     ClassDB::bind_method(D_METHOD("water_distance", "x", "z"), &Voxels::water_distance);
+    ClassDB::bind_static_method("Voxels", D_METHOD("paint", "layers", "scale", "reach"), &Voxels::paint);
     ClassDB::bind_method(D_METHOD("water_mask"), &Voxels::water_mask);
     ClassDB::bind_method(D_METHOD("in_water", "x", "z"), &Voxels::in_water);
     ClassDB::bind_method(D_METHOD("ballistic_hits", "origin", "velocities", "gravity"), &Voxels::ballistic_hits);
     ClassDB::bind_method(D_METHOD("height_at", "x", "z"), &Voxels::height_at);
+    ClassDB::bind_method(D_METHOD("bedrock_at", "x", "z"), &Voxels::bedrock_at);
     ClassDB::bind_method(D_METHOD("floor_at", "x", "y", "z"), &Voxels::floor_at);
     ClassDB::bind_method(D_METHOD("layers_at", "x", "z"), &Voxels::layers_at);
     ClassDB::bind_method(D_METHOD("edit", "center", "radius", "add", "preview"), &Voxels::edit);
@@ -37,26 +40,11 @@ double ramp(double a, double b, double x) {
     return t * t * (3 - 2 * t);
 }
 
-double hillside(double x, double z, uint32_t seed) {
-    const double north = -z;
-    const double r = std::sqrt(x*x + z*z);
-    const double bank = ramp(3.8, 8.6, std::abs(x));
-    const double gorge = 1.5 * ramp(12, 30, north) + 10 * ramp(30, 65, north);
-    const double village = ramp(12, 20, -x);
-    const double pass = 9 * ramp(8 + 10*village, 27 + 8*village, north)
-                      + 21 * ramp(33, 64, north);
-    const double bridge = ramp(24, 28, north) * (1 - ramp(32, 36, north))
-                        * (1 - ramp(12, 21, std::abs(x)));
-    const double orchards = 2.4 * ramp(12, 28, x) + 2.2 * ramp(27, 38, x)
-                          + 3.8 * ramp(42, 56, x);
-    const double meadows = 0.6 * ramp(12, 26, -x) + 2.5 * ramp(10, 52, z)
-                         + 3.2 * ramp(46, 64, r);
-    // Seeded folds vanish at the festival lawn, gorge floor and bridge approaches.
-    double variation = 0;
+// Seeded folds of the meadow, roughly -1.4 to 1.4.
+double folds(double x, double z, uint32_t seed) {
+    double result = 0;
     for (int scale : {16, 8, 4}) {
-        // Anchor the noise to the original valley, including across its western
-        // and northern boundaries where the sample coordinates turn negative.
-        double sx = (x + 64) / scale, sz = (z + 64) / scale;
+        double sx = x / scale, sz = z / scale;
         int u = int(std::floor(sx)), v = int(std::floor(sz));
         auto sample = [=](int a, int b) {
             uint32_t h = seed ^ (a * 0x9e3779b9u) ^ (b * 0x85ebca6bu) ^ (scale * 0xc2b2ae35u);
@@ -66,27 +54,45 @@ double hillside(double x, double z, uint32_t seed) {
             return (int(h & 65535) - 32768) / 32768.0;
         };
         double s = ramp(u, u + 1, sx), t = ramp(v, v + 1, sz);
-        variation += scale * ((1-t) * ((1-s) * sample(u,v) + s * sample(u+1,v))
-                                + t * ((1-s) * sample(u,v+1) + s * sample(u+1,v+1))) / 20;
+        result += scale * ((1-t) * ((1-s) * sample(u,v) + s * sample(u+1,v))
+                              + t * ((1-s) * sample(u,v+1) + s * sample(u+1,v+1))) / 20;
     }
-    const double folds = variation * (0.32 + ramp(4, 36, x) + ramp(30, 55, north));
-    double foothills = pass + (orchards + meadows + folds) * (1-bridge)
-                           * (1-ramp(24, 60, north));
-    // Offset shoulders keep the summit silhouette irregular. Leave the
-    // descending switchbacks and bridge landings clear.
-    foothills -= (3.2 + 3.6 * std::sin(x*0.19) + 1.8*variation) * ramp(37,61,north);
-    foothills += 4.0 * ramp(31,53,std::abs(x)) * ramp(17,35,north) * (1-ramp(35,47,north));
-    double lookout = ramp(6,2.4,std::hypot(x-37,north-20));
-    foothills += (10.4-foothills)*lookout;
-    // Keep the original slopes, then ease into broad hills and a lower ridge.
-    double edge = std::max(std::abs(x), std::abs(z));
-    double rim = ramp(64, 80, edge) * (1-ramp(28, 54, north)) * (2.4 + 1.6*variation);
-    double hills = 2.6 + 1.55*std::sin(.12*x + .04*z) + 1.2*std::cos(.114*z - .05*x);
-    rim += ramp(80, Voxels::HALF_SIZE, edge) * (1-ramp(28, 54, north)) * hills;
-    rim -= ramp(80, Voxels::HALF_SIZE, north) * (2.3 + 1.6*std::sin(.13*x + .07*z));
-    return ((1-bank) * (gorge + meadows * (1-ramp(0, 17, north))) + bank * foothills)
-             * ramp(12, 22, r) + rim;
+    return result;
 }
+
+double segment_distance(double x, double z, double ax, double az, double bx, double bz, double &t) {
+    const double dx = bx - ax, dz = bz - az, length2 = dx*dx + dz*dz;
+    t = length2 > 0 ? std::clamp(((x-ax)*dx + (z-az)*dz) / length2, 0., 1.) : 0.;
+    return std::hypot(x - ax - t*dx, z - az - t*dz);
+}
+
+// Distance to the nearest point of a curve and that point's own columns, for every
+// column of soil within reach. Rows start with x and z.
+struct Corridor {
+    static constexpr double FAR = 1e9;
+    std::vector<double> distance, row;
+    int stride;
+
+    Corridor(const PackedFloat64Array &rows, int columns, double reach) :
+            distance(Voxels::W * Voxels::W, FAR), row(Voxels::W * Voxels::W * (columns-2)), stride(columns-2) {
+        const double *points = rows.ptr();
+        for (int i = 1; i < rows.size() / columns; ++i) {
+            const double *a = points + (i-1)*columns, *b = points + i*columns;
+            auto cell = [](double v) { return std::clamp(int(std::lround(v*2)) + Voxels::ORIGIN, 0, Voxels::W-1); };
+            const int x1 = cell(std::max(a[0],b[0]) + reach), z1 = cell(std::max(a[1],b[1]) + reach);
+            for (int z = cell(std::min(a[1],b[1]) - reach); z <= z1; ++z) {
+                for (int x = cell(std::min(a[0],b[0]) - reach); x <= x1; ++x) {
+                    double t;
+                    const double d = segment_distance(x*.5 - Voxels::HALF_SIZE, z*.5 - Voxels::HALF_SIZE, a[0], a[1], b[0], b[1], t);
+                    const int at = z*Voxels::W + x;
+                    if (d >= distance[at]) continue;
+                    distance[at] = d;
+                    for (int k = 0; k < stride; ++k) row[at*stride + k] = a[k+2] + t*(b[k+2] - a[k+2]);
+                }
+            }
+        }
+    }
+};
 
 constexpr float sky = std::numeric_limits<float>::infinity();
 
@@ -108,34 +114,25 @@ struct Column {
 };
 
 float crossing(int y, float lower, float upper) {
-    return 0.5f * (y + lower / (lower - upper)) - 10;
+    return 0.5f * (y + lower / (lower - upper)) - Voxels::DEPTH;
 }
 
 } // namespace
 
-// The original bank is shared by terrain generation and shoreline decoration.
-// Negative distances are inside the lake or the creek feeding it from the east.
+// The bank is shared by terrain generation and shoreline decoration.
+// Negative distances are inside the lake or the brook that feeds it.
 float Voxels::water_distance(float x, float z) const {
-    double u = (x - 26) / 15., v = (z - 33) / 12.;
+    double u = (x - lake.x) / lake.z, v = (z - lake.y) / lake.w;
     double len = std::hypot(u, v);
-    double lake = (len - 1) * (12. + 3. * u*u / (len*len + .06));
-    lake += .52 * std::sin(.46*x + .18*z) + .38 * std::sin(.65*z - .12*x);
-    constexpr double bends[][2] = {{36,33}, {40,33.5}, {50,33.5}, {53,32.8},
-                                    {56.5,29.8}, {59,29.4}, {63,31}, {68,31.8},
-                                    {73,32.2}, {79,31}, {84,31.8}, {90,32.6},
-                                    {96,36.4}, {101,35.7}, {107,31.6}, {111,31}, {116,31.8}};
-    double creek2 = 1e9;
-    for (size_t i = 1; i < std::size(bends); ++i) {
-        double dx = bends[i][0] - bends[i-1][0], dz = bends[i][1] - bends[i-1][1];
-        double px = x - bends[i-1][0], pz = z - bends[i-1][1];
-        double t = std::clamp((px*dx + pz*dz) / (dx*dx + dz*dz), 0., 1.);
-        px -= t*dx;
-        pz -= t*dz;
-        creek2 = std::min(creek2, px*px + pz*pz);
+    double shore = (len - 1) * (lake.w + (lake.z-lake.w) * u*u / (len*len + .06));
+    shore += 1.1 * std::sin(.21*x + .13*z) + .7 * std::sin(.37*z - .12*x);
+    double creek = 1e9, t;
+    for (int i = 1; i < brook.size(); ++i) {
+        creek = std::min(creek, segment_distance(x, z, brook[i-1].x, brook[i-1].y, brook[i].x, brook[i].y, t));
     }
-    double creek = std::sqrt(creek2) - 4.1;
-    double blend = std::max(0., 1.8-std::abs(lake-creek));
-    return float(std::min(lake,creek) - blend*blend/7.2);
+    creek -= 4.1;
+    double blend = std::max(0., 1.8-std::abs(shore-creek));
+    return float(std::min(shore,creek) - blend*blend/7.2);
 }
 
 // Sample the bilinear density at each half-metre cell centre. A dry pit stays
@@ -157,7 +154,7 @@ void Voxels::refresh_water() {
         mask[cell] = 255;
         queue.push_back(cell);
     };
-    visit(ORIGIN + 2 * (HALF_SIZE - 1), ORIGIN + 2 * 31);
+    visit(ORIGIN + 2 * (HALF_SIZE - 1), ORIGIN + 2 * int(spring.y));
     for (size_t i = 0; i < queue.size(); ++i) {
         int x = queue[i] % n, z = queue[i] / n;
         visit(x-1,z);
@@ -189,11 +186,11 @@ PackedVector4Array Voxels::ballistic_hits(Vector3 origin, const PackedVector3Arr
     result.resize(count);
     result.fill(Vector4(0,0,0,-1));
     if (!origin.is_finite() || std::abs(origin.x) > HALF_SIZE || std::abs(origin.z) > HALF_SIZE ||
-            origin.y < -10) return result;
+            origin.y < -DEPTH) return result;
 
     auto sample = [&](Vector3 p) {
         Column c(p.x,p.z);
-        float y = std::clamp((p.y+10)*2, 0.f, float(H-1));
+        float y = std::clamp((p.y+DEPTH)*2, 0.f, float(H-1));
         int i = std::min(int(y), H-2);
         float lo = c.at(*this,i), hi = c.at(*this,i+1);
         return lo + (y-i)*(hi-lo);
@@ -210,7 +207,7 @@ PackedVector4Array Voxels::ballistic_hits(Vector3 origin, const PackedVector3Arr
         return result;
     }
 
-    constexpr float water_level = WATER_Y*.5f - 10;
+    constexpr float water_level = WATER_Y*.5f - DEPTH;
     constexpr float stride = .16f;
     const float acceleration = std::sqrt(.5f*gravity*stride);
     const Vector3 *speeds = velocities.ptr();
@@ -224,7 +221,7 @@ PackedVector4Array Voxels::ballistic_hits(Vector3 origin, const PackedVector3Arr
         auto descent = [&](float y) {
             return (v.y + std::sqrt(v.y*v.y + 2*gravity*(origin.y-y))) / gravity;
         };
-        float end = descent(-10);
+        float end = descent(-DEPTH);
         for (int axis : {0,2}) {
             if (v[axis] != 0) {
                 float edge = v[axis] > 0 ? HALF_SIZE : -HALF_SIZE;
@@ -262,37 +259,107 @@ PackedVector4Array Voxels::ballistic_hits(Vector3 origin, const PackedVector3Arr
     return result;
 }
 
-void Voxels::setup(int64_t seed) {
+// Signed distance to the edge of each layer of roads in metres, one channel per layer.
+// A line is an array of points and a half width, a single point makes a round square.
+PackedByteArray Voxels::paint(const Array &layers, int scale, float reach) {
+    PackedByteArray image;
+    ERR_FAIL_COND_V(layers.size() != 4, image);
+    const int side = HALF_SIZE * 2 * scale;
+    std::vector<float> field(side * side * 4, reach);
+    for (int channel = 0; channel < 4; ++channel) {
+        const Array lines = layers[channel];
+        for (int i = 0; i < lines.size(); ++i) {
+            const Array entry = lines[i];
+            const PackedVector2Array points = entry[0];
+            const double half = entry[1];
+            for (int j = 0; j < points.size(); ++j) {
+                const Vector2 a = points[std::max(0,j-1)], b = points[j];
+                auto pixel = [=](double v) { return std::clamp(int((v + HALF_SIZE) * scale), 0, side-1); };
+                const double r = half + reach;
+                const int x1 = pixel(std::max(a.x,b.x) + r), z1 = pixel(std::max(a.y,b.y) + r);
+                for (int z = pixel(std::min(a.y,b.y) - r); z <= z1; ++z) {
+                    for (int x = pixel(std::min(a.x,b.x) - r); x <= x1; ++x) {
+                        double t;
+                        float d = segment_distance((x+.5)/scale - HALF_SIZE, (z+.5)/scale - HALF_SIZE, a.x, a.y, b.x, b.y, t) - half;
+                        float &v = field[(z*side + x)*4 + channel];
+                        v = std::min(v, d);
+                    }
+                }
+            }
+        }
+    }
+    image.resize(field.size() * 2);
+    uint16_t *half_floats = reinterpret_cast<uint16_t *>(image.ptrw());
+    for (size_t i = 0; i < field.size(); ++i) half_floats[i] = Math::make_half_float(field[i]);
+    return image;
+}
+
+void Voxels::setup(int64_t seed, const Dictionary &map) {
     water.clear();
     pieces = Array();
+    lake = map["lake"];
+    brook = map["brook"];
+    spring = map["spring"];
+    const Vector2 ford = map["ford"], lookout = map["lookout"], mill = map["mill"];
+    const Vector3 bridge = map["bridge"];
+    const double reach = map["reach"];
+    const PackedFloat64Array clearings = map["clearings"];
+    const Corridor ridge(map["ridge"], 3, 9);
+    std::vector<Corridor> lanes;
+    const Array beds = map["lanes"];
+    for (int i = 0; i < beds.size(); ++i) lanes.emplace_back(beds[i], 5, 26);
     field.resize(W * W * H);
     ground.resize(W * W);
+    rock.resize(W * W);
     supported.resize(W * W);
     visited.resize(field.size());
     for (int z = 0; z < W; ++z) {
         for (int x = 0; x < W; ++x) {
             int column = z * W + x;
             double wx = x * .5 - HALF_SIZE, wz = z * .5 - HALF_SIZE;
-            double height = hillside(wx, wz, seed);
-            if (wz > 7 && wx > -4) {
-                double d = water_distance(wx,wz);
-                if (d < 0) {
-                    double slope = .14 + .07 * ramp(36,43,wx);
-                    height = -1 + 5 * std::tanh(slope*d) - .32 * ramp(5,11,-d);
-                } else {
-                    // A gentle beach leads to steeper eastern foothills.
-                    double bank = -1 + .34*d;
-                    double slope = 1 - ramp(2,11+10*ramp(32,56,wx),d);
-                    height += (bank-height) * slope * ramp(7,12,wz);
-                    double mill = ramp(6,3,std::abs(wx-47)) * ramp(5,2.5,std::abs(wz-26.5));
-                    height += mill * (-1 + 1.3 * std::min(d/1.15,1.) - height);
-                }
+            const double r = std::hypot(wx, wz), north = -wz;
+            const double fold = folds(wx, wz, seed);
+            // A bowl of meadows whose rim climbs towards the mountains in the north.
+            double height = 3.2*ramp(34,62,r) + 4.5*ramp(62,104,r) + fold*(.3 + 1.5*ramp(40,80,r));
+            height += 7.2*ramp(34,60,north) + 6.4*ramp(66,104,north) + 1.9*fold*ramp(40,70,north);
+            height += 2.6 * ramp(88, HALF_SIZE, std::max(std::abs(wx), std::abs(wz)));
+            height += (12.5-height) * ramp(17, 5, std::hypot(wx-lookout.x, wz-lookout.y));
+            const double crest = ramp(9, 3, ridge.distance[column]);
+            height += (ridge.row[column]-height) * crest;
+            // The lawn around the bowl is perfectly level.
+            const double calm = fold * ramp(24, 32, r) * (1-crest);
+            for (int i = 0; i < clearings.size(); i += 5) {
+                const double *c = clearings.ptr() + i;
+                height += (c[3] + .12*calm - height) * ramp(c[2]+c[4], c[2], std::hypot(wx-c[0], wz-c[1])) * (1-crest);
+            }
+            // The gorge comes last. It cuts through everything but the rock that bears the bridge.
+            const double along = std::abs(wx-bridge.x);
+            const double pier = ramp(9, 4, std::abs(wz-bridge.z)) * ramp(reach-1, reach, along) * ramp(reach+8, reach+3, along);
+            for (int i = int(lanes.size())-1; i >= 0; --i) {
+                const double *bed = &lanes[i].row[column*3];
+                const double far = lanes[i].distance[column] + .9*calm;
+                if (far < bed[1]+bed[2]) height += (bed[0] + .08*calm - height) * ramp(bed[1]+bed[2], bed[1], far) * (1-pier);
+            }
+            const double d = water_distance(wx,wz);
+            if (d < 0) {
+                height = -1 + 5*std::tanh(.15*d);
+                // Knee-deep where the lane wades through the brook.
+                const double wade = lanes.back().distance[column];
+                if (std::hypot(wx-ford.x, wz-ford.y) < 14) height += std::max(0., -1.45-height) * ramp(8, 5, wade);
+            } else {
+                // Gentle beaches.
+                const double bank = -1 + .3*d;
+                if (height > bank) height += (bank-height) * ramp(16, 2, d);
+                const double plot = ramp(6, 3, std::abs(wx-mill.x)) * ramp(5, 2.5, std::abs(wz-mill.y));
+                height += plot * (-1 + 1.3*std::min(d/1.15,1.) - height);
             }
             int h = int(std::round(height * 1000));
             ground[column] = h;
-            supported[column] = (h + 10000) / 500;
+            // Swells of its own, about 21 m below the bowl.
+            rock[column] = int16_t(std::round(1000 * (DEPTH - 21.4 + .8*folds(wx, wz, seed ^ 0x51ed270b))));
+            supported[column] = (h + DEPTH*1000) / 500;
             for (int y = 0; y < H; ++y) {
-                field[column * H + y] = std::clamp(h + 10000 - y * 500, -32767, 32767);
+                field[column * H + y] = std::clamp(h + DEPTH*1000 - y * 500, -32767, 32767);
             }
         }
     }
@@ -304,6 +371,7 @@ void Voxels::copy_field(const Voxels &source) {
     water.clear();
     field = source.field;
     ground = source.ground;
+    rock = source.rock;
     supported = source.supported;
     visited.resize(field.size());
     dirty_mesh.set();
@@ -314,9 +382,15 @@ float Voxels::height_at(float x, float z) const {
     return floor_at(x, sky, z);
 }
 
+float Voxels::bedrock_at(float x, float z) const {
+    Column c(x, z);
+    auto row = [&](int iz) { return (1-c.tx) * rock[iz*W + c.ix] + c.tx * rock[iz*W + c.ix+1]; };
+    return ((1-c.tz) * row(c.iz) + c.tz * row(c.iz+1)) * .001f - DEPTH;
+}
+
 float Voxels::floor_at(float x, float y, float z) const {
     Column c(x, z);
-    int top = int(std::clamp((y + 10) * 2, 0.f, float(H - 2)));
+    int top = int(std::clamp((y + DEPTH) * 2, 0.f, float(H - 2)));
     float high = c.at(*this, top + 1);
     for (int i = top; i >= 0; --i) {
         float low = c.at(*this, i);
@@ -400,10 +474,10 @@ Vector3 Voxels::unstable(Vector3 center, float radius, const PackedVector3Array 
     auto high = [&](float t) { return int(std::clamp((t+reach)*2, 0.f, float(W-2))); };
     for (int z = low(center.z+HALF_SIZE); z <= high(center.z+HALF_SIZE); ++z) {
         for (int x = low(center.x+HALF_SIZE); x <= high(center.x+HALF_SIZE); ++x) {
-            int bottom = std::max(low(center.y+10),supported[z*W+x]+2);
-            for (int y = bottom; y <= std::min(H-2,high(center.y+10)); ++y) {
+            int bottom = std::max(low(center.y+DEPTH),supported[z*W+x]+2);
+            for (int y = bottom; y <= std::min(H-2,high(center.y+DEPTH)); ++y) {
                 if (field[index(x,y,z)] < 0 || field[index(x,y-1,z)] >= 0) continue;
-                Vector3 p(x*.5f-HALF_SIZE, y*.5f-10, z*.5f-HALF_SIZE);
+                Vector3 p(x*.5f-HALF_SIZE, y*.5f-DEPTH, z*.5f-HALF_SIZE);
                 float dist = center.distance_squared_to(p);
                 if (dist <= best && loose_top(x,y,z,supports,false) >= 0) {
                     best = dist;
@@ -418,8 +492,8 @@ Vector3 Voxels::unstable(Vector3 center, float radius, const PackedVector3Array 
 bool Voxels::collapse(Vector3 at, const PackedVector3Array &supports) {
     pieces = Array();
     if (!at.is_finite() || std::abs(at.x) >= HALF_SIZE || std::abs(at.z) >= HALF_SIZE ||
-            at.y < -10 || at.y >= 37.75f) return false;
-    int cx = int(std::round(at.x*2))+ORIGIN, y = int(std::round(at.y*2))+20, cz = int(std::round(at.z*2))+ORIGIN;
+            at.y < -DEPTH || at.y >= HEIGHT-.25f) return false;
+    int cx = int(std::round(at.x*2))+ORIGIN, y = int(std::round(at.y*2))+DEPTH*2, cz = int(std::round(at.z*2))+ORIGIN;
     if (loose_top(cx,y,cz,supports,false) < 0) return false;
     // Break only the local layer, leaving the floor and stacked tunnels intact.
     std::vector<int> cut;
@@ -444,7 +518,7 @@ void Voxels::detach(const std::vector<int> &cells, Vector3 center) {
     std::map<int,Piece> bins;
     for (int i : cells) {
         int x = i / H % W, y = i % H, z = i / (H*W);
-        Vector3 p(x*.5f-HALF_SIZE, y*.5f-10, z*.5f-HALF_SIZE);
+        Vector3 p(x*.5f-HALF_SIZE, y*.5f-DEPTH, z*.5f-HALF_SIZE);
         Piece &bin = bins[index(x/3,y/3,z/3)];
         if (bin.volume == 0) bin.bounds.position = p;
         bin.bounds.expand_to(p);
@@ -502,11 +576,11 @@ float Voxels::edit(Vector3 center, float radius, bool add, bool preview) {
     if (!preview && !pieces.is_empty()) pieces = Array();
     if (!center.is_finite() || !(radius > 0 && radius <= HALF_SIZE * 2) ||
             std::abs(center.x) > HALF_SIZE || std::abs(center.z) > HALF_SIZE ||
-            center.y < -10 || center.y > 38) return 0;
+            center.y < -DEPTH || center.y > HEIGHT) return 0;
     // Millimetres throughout. Density is integrated over a 500 mm transition
     // band so overlap and repeat strokes never pay for the same earth twice.
     const int cx = int(std::round(center.x * 1000)) + HALF_SIZE * 1000;
-    const int cy = int(std::round(center.y * 1000)) + 10000;
+    const int cy = int(std::round(center.y * 1000)) + DEPTH*1000;
     const int cz = int(std::round(center.z * 1000)) + HALF_SIZE * 1000;
     const int r = int(std::round(radius * 1000)), reach = r + 500;
     int64_t volume = 0;
@@ -523,7 +597,7 @@ float Voxels::edit(Vector3 center, float radius, bool add, bool preview) {
                 if (brush < -500) continue;
                 int i = index(x, y, z), old = field[i];
                 if (add && old >= 0 && brush >= 0) anchored = true;
-                int value = add ? std::max(old, brush) : std::min(old, -brush);
+                int value = add ? std::max(old, brush) : std::min(old, std::max(-brush, rock[z*W + x] - y*500));
                 if (old == value) continue;
                 volume += std::abs(std::clamp(old,-250,250) - std::clamp(value,-250,250));
                 if (preview) continue;
@@ -589,14 +663,17 @@ void Voxels::polygonize(int id, Surface &mesh) const {
                 p /= float(count);
                 float natural = ((1-p.z) * ((1-p.x)*ground[a] + p.x*ground[b])
                                 + p.z * ((1-p.x)*ground[c] + p.x*ground[d])) * 0.001f;
-                Vector3 point = (Vector3(x,y,z) + p) * 0.5f - Vector3(HALF_SIZE,10,HALF_SIZE);
+                Vector3 point = (Vector3(x,y,z) + p) * 0.5f - Vector3(HALF_SIZE,DEPTH,HALF_SIZE);
                 float depth = natural - point.y;
+                float bed = ((1-p.z) * ((1-p.x)*rock[a] + p.x*rock[b])
+                            + p.z * ((1-p.x)*rock[c] + p.x*rock[d])) * 0.001f - DEPTH;
                 int i = base+y;
                 ids[i] = int(mesh.vertices.size());
                 mesh.vertices.push_back(point);
                 mesh.normals.push_back(normal.normalized());
                 mesh.colors.emplace_back(std::clamp(std::abs(depth)*8.f,0.f,1.f),
-                                         std::clamp(depth*0.25f,0.f,1.f), 0.f);
+                                         std::clamp(depth*0.25f,0.f,1.f),
+                                         std::clamp(1.6f - (point.y-bed)*6.f,0.f,1.f));
                 if (x < x0 || z < z0 || y == 0) continue;
                 auto face = [&](int stride_u, int stride_v) {
                     if (values[0] < 0) std::swap(stride_u, stride_v);

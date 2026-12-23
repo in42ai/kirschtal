@@ -17,6 +17,8 @@ const SPEED = [2.05,1.35,1.9,1.5,.9,1.78,1.43,1.65,2.28,1.58,.88]
 const SHOT_SPEED = [32.,18.,28.,17.,13.,26.,21.,37.,24.,16.]
 const SHOT_ARC = [.07,.26,.12,.32,.115,.045,.18,.04,.05,.33]
 const DIG = 1.65
+## Thieves run along the country roads and slow down between the houses.
+const RUN = 2.
 const MOUND = 1.42
 const CONTACT = 2.45
 const START_HP = 600
@@ -24,7 +26,7 @@ const START_HP = 600
 const ALLOWANCE = 30
 const BOUNTY = 25
 const FIRST_GLIDER = Waves.FIRST_GLIDER
-const BEDROCK_Y = -10.0 # Bottom sample of the voxel field.
+const BOTTOM = -24.0 # Lowest sample of the voxel field, some metres inside the bedrock.
 
 var cleared=0
 var guard=preload("res://guard.gd").new(self)
@@ -74,6 +76,7 @@ var powder=preload("res://powder.gd").new(self)
 var beavers=preload("res://beavers.gd").new(self)
 var fruit=preload("res://fruit.gd").new(self)
 var caves=preload("res://caves.gd").new(self)
+var village=preload("res://village.gd").new(self)
 
 func setup(world_seed,side,players,me,host,order=[],joining=false):
 	team=side
@@ -85,6 +88,7 @@ func setup(world_seed,side,players,me,host,order=[],joining=false):
 	fair.setup()
 	weather.setup()
 	beavers.setup()
+	village.setup()
 	for id in players:
 		var index=roster.size() if order.is_empty() else order.find(id)
 		var spot=Vector3(0,.15,5.6).rotated(Vector3.UP,roster.size()*TAU/players.size())
@@ -206,6 +210,9 @@ func apply_event(data):
 			terrain.edit(data[1],data[2],data[3])
 			dirt_revision+=1
 			if local_side and data.size()==4: sound.emit("erde")
+		"rebuild":
+			village.rebuild(data[1])
+			if local_side: sound.emit("bau")
 		"put":
 			put(data[1],data[2],0.,data[3],data[4])
 			if local_side: sound.emit("bau")
@@ -218,6 +225,7 @@ func apply_event(data):
 			if p.kind in GARDEN_HP and show_visuals:
 				var chips="leaf" if p.kind in ["pilze","kuerbis"] else "wood"
 				debris.Dust.burst(self,p.at+Vector3.UP*p.extent.y,chips,p.extent.length())
+				if p.kind=="pulverfass": powder.boom(p.at)
 			if p.kind=="schutt" and show_visuals:
 				debris.Dust.burst(self,p.body.position,"wood" if p.piece.material=="log" else p.piece.material,1.4)
 			erase(data[1])
@@ -269,10 +277,7 @@ func apply_event(data):
 			e.at=data[2]
 			if show_visuals: e.node.land(e.at)
 		"raider_stage":
-			var e=enemies[data[1]]
-			e.stage=data[2]
-			if e.kind==Thieves.KING and show_visuals:
-				_burst(e.at+Vector3.UP*2.,1.4,HONEY)
+			enemies[data[1]].stage=data[2]
 		"timber": enemies[data[1]].timber=data[2]
 		"scatter":
 			var e=enemies[data[1]]
@@ -294,7 +299,7 @@ func apply_event(data):
 		"flutter": birds.alert[data[1]]=data[2]
 		"pop":
 			birds.pop(data[1],data[2],blood)
-			if local_side: sound.emit("glocke")
+			if local_side: sound.emit("treffer")
 		"defeat":
 			var e=enemies[data[1]]
 			if show_visuals and e.node.puppet:
@@ -315,9 +320,7 @@ func apply_event(data):
 			ping_at=data[1]
 			ping_until=age+5
 			if show_visuals:
-				var beacon=box(self,ping_at+Vector3.UP*2,Vector3(.14,4,.14),SKY)
-				ball(beacon,Vector3.UP*2,.4,SKY)
-				get_tree().create_timer(5.).timeout.connect(beacon.queue_free)
+				_beacon(ping_at)
 			if local_side: sound.emit("glocke")
 		"roll":
 			if local_side: sound.emit("kauen")
@@ -327,8 +330,9 @@ func apply_event(data):
 			add_child(root)
 			root.position=start
 			if show_visuals:
-				ball(root,Vector3.ZERO,.76,Color("9b502c"))
-				ball(root,Vector3(.49,0,0),.29,Color("df9658"))
+				var stone=model("riesenkern")
+				root.add_child(stone)
+				stone.scale=Vector3.ONE*4.7
 			pit={"body":root,"start":start,"owner":data[2] if data.size()>2 else 0,"end":data[1]+Vector3.UP*.76,
 				"velocity":Vector3(data[1].x,0,data[1].z).normalized()*6,"time":0.,"at":start,"hit":{}}
 		"stop":
@@ -341,6 +345,24 @@ func apply_event(data):
 			if birds.burst.remains: birds.burst.remains.blast(data[1],data[2])
 			_burst(data[1],data[2],HONEY)
 			if local_side: sound.emit("krach")
+
+func _beacon(at):
+	# The bell pops out of the meadow, rings itself quiet and sinks away again.
+	var post=model("ruf")
+	add_child(post)
+	post.position=at
+	post.scale=Vector3(1.3,.01,1.3)
+	var bell=post.get_node("Glocke")
+	var ring=post.get_node("Ring")
+	var t=post.create_tween().set_parallel()
+	t.tween_property(post,"scale",Vector3.ONE,.55).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	t.tween_method(func(s):
+		bell.rotation.x=.75*sin(s*9.)*exp(-s*.55)
+		var wave=fposmod(s,1.)
+		ring.scale=Vector3(.4+3.4*wave,(1.-wave)*1.6,.4+3.4*wave)
+		,0.,4.7,4.7)
+	t.chain().tween_property(post,"scale",Vector3(1.2,.01,1.2),.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	t.chain().tween_callback(post.queue_free)
 
 func _burst(at,r,color):
 	if not show_visuals: return
@@ -371,8 +393,8 @@ func _support(center,radius):
 		var p=props[uid]
 		if p.at.distance_to(center)>radius+p.extent.length()+1: continue
 		if uid==bridge_id:
-			for x in [-9,9]:
-				if terrain.floor_at(x,9.7,-30)<8:
+			for landing in bridge_landings():
+				if terrain.floor_at(landing.x,landing.y+.7,landing.z)<landing.y-1.:
 					_break_parts(uid,p.parts.keys(),center)
 					break
 		elif p.has("parts"):
@@ -430,7 +452,7 @@ func _spawn():
 func _life(kind,role=Thieves.ORDINARY):
 	var growth=.13*(wave-1)
 	var late=maxi(0,wave-4)
-	if not airborne(kind): growth+=.16*late
+	if not airborne(kind): growth+=.24*late
 	var team=1.+(roster.size()-1)*(.095+.012*mini(8,late))
 	var armor=1.
 	if role==Thieves.ARMORED: armor=1.3 if big_enemy(kind) else 1.55
@@ -460,7 +482,7 @@ func walk(p,dt):
 	p.jump=false
 	body.move_and_slide()
 	var pos=body.position
-	if pos.y<BEDROCK_Y:
+	if pos.y<BOTTOM:
 		if is_host:
 			# The original spawn ring can be excavated. Stay within the protected
 			# 2.6 m of lawn on either side of the bowl, in this arena's coordinates.
@@ -468,7 +490,7 @@ func walk(p,dt):
 			_place_player(p,spot+Vector3.UP*.15)
 			return
 		# Stop client prediction at the bottom until the host's next snapshot.
-		pos.y=BEDROCK_Y
+		pos.y=BOTTOM
 		body.velocity=Vector3.ZERO
 	pos.x=clampf(pos.x,2-Terrain.HALF_SIZE,Terrain.HALF_SIZE-2)
 	pos.z=clampf(pos.z,2-Terrain.HALF_SIZE,Terrain.HALF_SIZE-2)
@@ -485,7 +507,9 @@ func can_build(id,slot,at,brush=0.):
 	if at.length()<4.25: return "Festplatz freihalten"
 	for gate in ENTRY:
 		if Vector2(at.x,at.z).distance_to(gate)<3.6: return "Zugang freihalten"
-	if slot==1: return "" if terrain.preview_edit(at,brush if brush else DIG,false)>0 else "Keine Erde"
+	if slot==1:
+		if terrain.preview_edit(at,brush if brush else DIG,false)>0: return ""
+		return "Hier ist Fels, tiefer geht es nicht" if at.y<terrain.voxels.bedrock_at(at.x,at.z)+.6 else "Keine Erde"
 	if slot==2:
 		var vol=terrain.preview_edit(at,brush if brush else MOUND,true)
 		if vol<=0: return "Kein Halt"
@@ -571,7 +595,18 @@ func act(id,slot,at):
 		if p.at.length()<5 and hp<bowl_limit and p.gold>=20:
 			p.gold-=20
 			hp=mini(bowl_limit,hp+80)
-		else: notice.emit(id,"Nah am Napf für 20 Marken reparieren")
+			return
+		var plot=village.plot(p.at)
+		if plot<0:
+			notice.emit(id,"Nah am Napf für 20 Marken reparieren")
+			return
+		var price=village.PRICE[village.sites[plot].kind]
+		var reason="Zu wenige Festmarken" if p.gold<price else village.obstacle(plot)
+		if reason:
+			notice.emit(id,reason)
+			return
+		p.gold-=price
+		announce(["rebuild",plot])
 	else:
 		var uid=tower_at(at)
 		if uid<0: return
@@ -589,7 +624,7 @@ func act(id,slot,at):
 		var price=Towers.upgrade_cost(obj)
 		var branch=0
 		if slot==15:
-			price=Towers.repair_cost(obj)
+			price=village.repair_cost(obj)
 		elif obj.level==2:
 			if slot not in [13,14]: return
 			branch=slot-12
@@ -607,8 +642,9 @@ func _break_parts(uid,gone,at):
 		# Either bank can carry the remaining stones up to a gap. A severed
 		# middle span loses both bearings, as does the arch without its key.
 		var carried=[]
-		if "K_8" not in gone:
-			for side in [range(17),range(16,-1,-1)]:
+		var last=2*Bridge.REACH-2
+		if "K_%d"%(last/2) not in gone:
+			for side in [range(last+1),range(last,-1,-1)]:
 				for index in side:
 					var stone="K_%d"%index
 					if not p.parts.has(stone) or stone in gone: break
@@ -752,8 +788,7 @@ func _fly_projectiles():
 		if t>=1.:
 			projectiles.remove_at(i)
 			if s.has("art"): s.art.queue_free()
-			if s.kind!=3: _burst(end,[.5,1.6,1.3,0.,.7,1.,1.7,.9,1.4,1.2][s.kind],COLORS[s.kind])
-			if show_visuals and s.kind==9: TowerArt.peels(self,s.aim)
+			if show_visuals: TowerArt.impact(self,s,end)
 			if is_host: _impact(s)
 		elif show_visuals:
 			if not s.has("art"):
@@ -829,6 +864,11 @@ func _breach(e,step,dt):
 	if dest.y>e.at.y+.88:
 		cut.y=maxf(e.at.y+2.05,dest.y+.95)
 	elif dest.y<e.at.y-.88:
+		# Logs cannot be dug away. Kick in the deck to get down from it.
+		var deck=_deck(e.at)
+		if deck>=0:
+			announce(["drop_logs",deck])
+			return
 		cut=e.at+Vector3.UP*.95
 	else:
 		cut=e.at.lerp(dest,.5)+Vector3.UP*1.48
@@ -837,14 +877,21 @@ func _breach(e,step,dt):
 
 func _walk_floor(at):
 	var floor_y=terrain.floor_at(at.x,at.y+1.,at.z)
-	if at.y>=8. and bridge_at(at):
-		floor_y=maxf(9.,floor_y)
-	for span in log_bridges:
+	if at.y>=Map.BRIDGE.y-1. and bridge_at(at):
+		floor_y=maxf(Map.BRIDGE.y,floor_y)
+	var deck=_deck(at)
+	if deck>=0: floor_y=maxf(floor_y,log_bridges[deck][0].y)
+	return floor_y
+
+# Index of the highest log bridge that carries someone at this place, or -1.
+func _deck(at):
+	var best=-1
+	for i in log_bridges.size():
+		var span=log_bridges[i]
 		if at.y<span[0].y-.9: continue
 		var line=Geometry3D.get_closest_point_to_segment(Vector3(at.x,span[0].y,at.z),span[0],span[1])
-		if Vector2(at.x-line.x,at.z-line.z).length()<=.75:
-			floor_y=maxf(floor_y,line.y)
-	return floor_y
+		if Vector2(at.x-line.x,at.z-line.z).length()<=.75 and (best<0 or span[0].y>log_bridges[best][0].y): best=i
+	return best
 
 # A metre-wide route cell can straddle the lip of a tunnel. If the centre
 # of a step misses the lip, the other foot can still stand on the route.
@@ -866,14 +913,7 @@ func place_logs(start:Vector3,end:Vector3):
 	deck.basis=Basis.looking_at(end-start)
 	var length=start.distance_to(end)+.7
 	collider(deck,Vector3.DOWN*.14,Vector3(.74,.14,length*.5))
-	if show_visuals:
-		for i in 5:
-			var log=shape(deck,CylinderMesh.new(),Vector3((i-2)*.301,-.14,0),Color("ad6030" if i%2 else "cd8145"))
-			log.rotation.x=PI*.5
-			log.scale=Vector3(.305,length*.5,.305)
-		for side in [-1,1]:
-			for j in 2:
-				box(deck,Vector3(0,-.116,side*(length*.5-.25-.108*j)),Vector3(1.54,.315,.073),Color("ffcc72"))
+	if show_visuals: raiders.lay(deck,length)
 	raiders.decks.append(deck)
 	raiders.rebuild()
 
@@ -978,7 +1018,7 @@ func _march(e,dt):
 			e.at.y=move_toward(at.y,y,dt*11.)
 			return
 		if is_finite(y): at.y=y
-		if routes.on_road(at): speed*=1.2
+		if routes.on_road(at): speed*=1.2 if Vector2(at.x,at.z).length()<Map.TOWN else RUN
 		if swimming(at): speed*=.72
 	if e.kind==3 and e.skill<=0:
 		e.skill=2.5
@@ -1054,7 +1094,7 @@ func _roll(dt):
 		var a=pit.at
 		var y=terrain.height_at(a.x,a.z)
 		var floor_y=y+.76
-		if a.y>8 and bridge_at(a): floor_y=9.76
+		if a.y>Map.BRIDGE.y-1. and bridge_at(a): floor_y=Map.BRIDGE.y+.76
 		if a.y<=floor_y+.2:
 			var dx=terrain.height_at(a.x-.35,a.z)-terrain.height_at(a.x+.35,a.z)
 			var dz=terrain.height_at(a.x,a.z-.35)-terrain.height_at(a.x,a.z+.35)
@@ -1127,6 +1167,7 @@ func tick(dt):
 	wildlife.tick()
 	if pools: pools.tick(dt)
 	raiders.tick()
+	village.tick(dt)
 	if routes_dirty and Time.get_ticks_msec()-last_rebuild>=90:
 		rebuild()
 		if is_host: wildlife.recheck()
@@ -1173,36 +1214,17 @@ func tick(dt):
 
 func finale(won):
 	if not show_visuals: return
-	guard.phase=guard.WATCH
-	guard.render(0.)
-	var dish=knoedel.find_child("Schale",true,false)
-	if won:
-		var spoon=Node3D.new()
-		knoedel.add_child(spoon)
-		spoon.position=Vector3(.94,1.,.04)
-		spoon.rotation.z=-.31
-		var gold=Color("f9bb23")
-		box(spoon,Vector3(0,.61,0),Vector3(.11,1.22,.09),gold)
-		ball(spoon,Vector3(0,1.47,0),.32,gold).scale=Vector3(.9,1.3,.32)
-		create_tween().tween_property(spoon,"position:y",1.58,.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	else:
-		dish.hide()
-		for i in 18:
-			var dir=Vector3(cos(i*2.4),0,sin(i*2.4))
-			var piece=ball(self,dish.position+Vector3.UP,.115,CHERRY if i%2 else CREAM)
-			var end=dish.position+dir*(1.+i*.11)
-			var t=create_tween()
-			t.tween_property(piece,"position",end+Vector3.UP*(1.4+.22*(i%4)),.27).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			t.tween_property(piece,"position",end+Vector3.UP*.1,.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		var head=knoedel.find_child("Kopf",true,false)
-		create_tween().tween_property(head,"rotation",Vector3(.43,.88,.18),.65)
+	var ending=preload("res://ending.gd").new()
+	add_child(ending)
+	ending.setup(self,won)
 
 func render(dt,me):
 	if not show_visuals: return
-	if is_instance_valid(wheel) and terrain.voxels.in_water(47,30.5): wheel.rotate_x(dt*.47)
+	if is_instance_valid(wheel) and terrain.voxels.in_water(Map.MILL.x,Map.MILL.y+4.): wheel.rotate_x(dt*.47)
 	for prop in props.values():
 		if prop.tower>=0: TowerArt.idle(prop,dt,age)
 	if knoedel: guard.render(dt)
+	village.render(dt,roster.get(me))
 	for id in roster:
 		var p=roster[id]
 		if not is_host and id!=me: p.body.position=p.body.position.lerp(p.server_at,minf(dt*14,1))
@@ -1214,5 +1236,6 @@ func render(dt,me):
 	for e in enemies.values():
 		e.node.animate(e,dt,_at_bowl(e.kind,e.at))
 	if pit!=null:
+		var way=(pit.at-pit.body.position)*Vector3(1,0,1)
 		pit.body.position=pit.at
-		pit.body.rotate_x(dt*6)
+		if way.length()>.001: pit.body.rotate(Vector3.UP.cross(way).normalized(),way.length()/.76)

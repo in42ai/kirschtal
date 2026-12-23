@@ -2,11 +2,10 @@ extends RefCounted
 ## The host and spectators can track the flock without any scene nodes.
 
 const RESPAWN=12.
-const PLUMAGE=[
-	["099aab","54ebcb","243966"],
-	["db436d","ffad63","583568"],
-	["5668d5","b1b8ff","352c6a"]
-]
+const COUNT=6
+# Two of each, with the colour of the feathers they lose.
+const KINDS=["dompfaff","blaumeise","kernbeisser"]
+const DOWN=[Color("ff6a50"),Color("5fb4ee"),Color("c98a55")]
 
 var arena
 var burst=preload("res://burst.gd").new()
@@ -14,10 +13,14 @@ var positions={}
 var away={}
 var alert={}
 var flock=[]
+var wings={}
+var feather:Mesh
+var settle=Curve.new()
 var steeple:Vector3
 
 func _init(world):
 	arena=world
+	for point in [Vector2(0,1),Vector2(.85,1),Vector2(1,0)]: settle.add_point(point)
 
 func setup():
 	for prop in arena.props.values():
@@ -26,20 +29,15 @@ func setup():
 			for part in prop.parts.values():
 				steeple.y=maxf(steeple.y,(prop.body.transform*part.form.bounds).end.y)
 	if arena.show_visuals:
-		var plumage=Plumage.new()
-		for colors in PLUMAGE:
-			var parts=plumage.build(colors)
-			for j in 2:
-				var body=MeshInstance3D.new()
-				body.mesh=parts[0]
-				arena.add_child(body)
-				for s in [-1,1]:
-					var wing=MeshInstance3D.new()
-					wing.name="FluegelL" if s<0 else "FluegelR"
-					wing.mesh=parts[1 if s<0 else 2]
-					wing.position=Vector3(s*.23,.04,.05)
-					body.add_child(wing)
-				flock.append(body)
+		for i in COUNT:
+			var model=arena.model(KINDS[i/2])
+			var bird=model.get_node("Koerper")
+			model.remove_child(bird)
+			bird.owner=null
+			model.free()
+			for side in 2: bird.move_child(bird.get_node("Fluegel"+"LR"[side]),side)
+			arena.add_child(bird)
+			flock.append(bird)
 	tick(0.)
 
 func _flight(i,a,b):
@@ -63,7 +61,7 @@ func _rise(age):
 	return 4.5*smoothstep(0.,.85,age)*(1.-smoothstep(1.,3.8,age))
 
 func tick(_dt):
-	for i in PLUMAGE.size()*2:
+	for i in COUNT:
 		if away.has(i):
 			if arena.age<away[i]: continue
 			away.erase(i)
@@ -81,11 +79,34 @@ func tick(_dt):
 		var bird=flock[i]
 		var direction=_flight(i,a+speed*.1,b+.1*(.69+.043*i))+Vector3.UP*_rise(since+.1)-at
 		bird.position=at
-		bird.basis=Basis.looking_at(direction).rotated(direction.normalized(),speed*.63)
-		var stroke=.18+.86*sin(arena.age*(16.+i)+i)*smoothstep(-.9,.12,sin(b*2.))
-		if since<1.: stroke=.4+sin(since*31.)
-		bird.get_child(0).rotation.z=-stroke
-		bird.get_child(1).rotation.z=stroke
+		_beat(bird,i,b,since,direction.normalized(),speed)
+
+# Wingbeats come in bursts with glides between them. The hands trail the arms, the
+# head keeps looking ahead while the body banks into the curve.
+func _beat(bird,i:int,b:float,since:float,ahead:Vector3,speed:float):
+	var t=arena.age
+	var fright=1.-smoothstep(.9,2.2,since)
+	var effort=maxf(smoothstep(-.9,.12,sin(b*2.)),fright)
+	var beat=t*(16.+i)+i
+	if since<1.: beat=since*31.
+	var roll=speed*1.05+.13*sin(b*1.7)*(1.-fright)
+	bird.basis=Basis.looking_at(ahead,Vector3.UP,true).rotated(ahead,roll)
+	bird.rotate_object_local(Vector3.RIGHT,.07*effort*cos(beat)-.1*(1.-effort))
+	# Gliding birds hold a shallow V and correct it with their fingertips.
+	var arm=.2+effort*(.1+.8*sin(beat))+(1.-effort)*.05*sin(t*3.1+i)
+	var hand=effort*(.55*sin(beat-1.15)-.1)+(1.-effort)*(.16+.06*sin(t*5.3+i))
+	# Drawn in on the way up, spread on the way down.
+	var fold=.3*effort*maxf(0.,cos(beat))+.12*(1.-effort)
+	for side in 2:
+		var sign=-1. if side==0 else 1.
+		var wing=bird.get_child(side)
+		wing.rotation=Vector3(.2*effort*cos(beat),sign*fold*.6,sign*arm)
+		wing.get_child(0).rotation=Vector3(0,sign*fold,sign*hand)
+	var glance=smoothstep(.55,.8,sin(t*.8+i*2.3))*sin(t*1.9+i)*(1.-fright)
+	bird.get_node("Kopf").rotation=Vector3(.05*sin(beat)*effort-.06+.25*fright*sin(since*9.),.75*glance+.45*speed,-.65*roll)
+	var tail=bird.get_node("Schwanz")
+	tail.rotation=Vector3(-.09*effort*cos(beat)+.12*(1.-effort)-.3*fright,-.5*speed+.1*sin(t*2.3+i),.5*roll)
+	tail.scale.x=1.+.3*(1.-effort)+.45*fright
 
 func pop(index:int,at:Vector3,blood:bool):
 	positions.erase(index)
@@ -94,69 +115,48 @@ func pop(index:int,at:Vector3,blood:bool):
 	if not arena.show_visuals: return
 	var bird=flock[index]
 	bird.hide()
-	burst.explode(arena,at,burst.fragments(bird.get_children()),true,blood,.5)
+	var kind=index/2
+	if not wings.has(kind): wings[kind]=burst.fragments([bird.get_child(0),bird.get_child(1)])
+	burst.explode(arena,at,wings[kind],true,blood,.5)
+	_moult(at,DOWN[kind])
+
+# Down keeps rocking to the ground long after the bang.
+func _moult(at:Vector3,color:Color):
+	var down=CPUParticles3D.new()
+	if not feather:
+		var model=arena.model("feder")
+		feather=model.get_child(0).mesh
+		model.free()
+	down.mesh=feather
+	down.one_shot=true
+	down.explosiveness=.95
+	down.amount=14
+	down.lifetime=4.2
+	down.emission_shape=CPUParticles3D.EMISSION_SHAPE_SPHERE
+	down.emission_sphere_radius=.3
+	down.direction=Vector3.UP
+	down.spread=110.
+	down.initial_velocity_min=1.2
+	down.initial_velocity_max=3.4
+	down.damping_min=1.6
+	down.damping_max=2.6
+	down.gravity=Vector3.DOWN*2.3
+	down.tangential_accel_min=-1.3
+	down.tangential_accel_max=1.3
+	down.particle_flag_rotate_y=true
+	down.angle_max=360.
+	down.angular_velocity_min=-170.
+	down.angular_velocity_max=170.
+	down.scale_amount_min=1.
+	down.scale_amount_max=1.8
+	down.scale_amount_curve=settle
+	down.color_initial_ramp=Gradient.new()
+	down.color_initial_ramp.colors=PackedColorArray([color.srgb_to_linear(),Color.WHITE])
+	down.position=at
+	down.finished.connect(down.queue_free)
+	arena.add_child(down)
+	down.restart()
 
 func defeat(at:Vector3,kind:int,blood:bool):
 	if not arena.show_visuals: return
 	burst.defeat(arena,at,kind,blood)
-
-# Merge each painted part into a single draw. The two pivoting wings double as
-# loose feathers when the bird bursts.
-class Plumage:
-	var sphere
-	var material=StandardMaterial3D.new()
-	var surface=SurfaceTool.new()
-	var offset=0
-
-	func _init():
-		var ball=SphereMesh.new()
-		ball.radius=1.
-		ball.height=2.
-		ball.radial_segments=10
-		ball.rings=5
-		sphere=ball.get_mesh_arrays()
-		material.vertex_color_use_as_albedo=true
-		material.roughness=.76
-
-	func oval(center:Vector3,radii:Vector3,paint:String,yaw=0.):
-		var turn=Basis(Vector3.UP,yaw)
-		surface.set_color(Color(paint).srgb_to_linear())
-		for v in sphere[Mesh.ARRAY_VERTEX]:
-			surface.set_normal(turn*(v/radii).normalized())
-			surface.add_vertex(center+turn*(v*radii))
-		for k in sphere[Mesh.ARRAY_INDEX]: surface.add_index(k+offset)
-		offset+=sphere[Mesh.ARRAY_VERTEX].size()
-
-	func build(colors):
-		var main=colors[0]
-		var trim=colors[1]
-		var tip=colors[2]
-		offset=0
-		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		oval(Vector3.ZERO,Vector3(.32,.3,.44),main)
-		oval(Vector3(0,-.093,-.055),Vector3(.297,.248,.347),"ffdc90")
-		oval(Vector3(0,.15,-.268),Vector3(.31,.297,.303),main)
-		oval(Vector3(0,.093,-.39),Vector3(.265,.203,.208),"fff1cf")
-		oval(Vector3(0,.113,-.605),Vector3(.11,.06,.147),"ff9b27")
-		oval(Vector3(0,.06,-.588),Vector3(.093,.048,.118),"db5234")
-		for s in [-1,1]:
-			oval(Vector3(s*.162,.201,-.508),Vector3(.077,.098,.064),tip)
-			oval(Vector3(s*.17,.239,-.562),Vector3.ONE*.023,"fffafa")
-			oval(Vector3(s*.219,.104,-.503),Vector3(.044,.023,.022),"ff8671",-s*.53)
-			oval(Vector3(s*.058,.434,-.225),Vector3(.055,.058,.151),trim,s*.36)
-			oval(Vector3(s*.092,-.234,.137),Vector3(.065,.057,.118),"ff9623")
-			oval(Vector3(s*.105,.049,.454),Vector3(.103,.057,.329),tip,s*.3)
-			oval(Vector3(s*.087,.063,.425),Vector3(.094,.069,.214),trim,s*.3)
-		surface.set_material(material)
-		var parts=[surface.commit()]
-		for s in [-1,1]:
-			offset=0
-			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for k in 4:
-				var yaw=-s*(.12+.22*k)
-				oval(Vector3(s*(.408-.044*k),0,-.105+.116*k),Vector3(.384,.05,.101),tip,yaw)
-				oval(Vector3(s*(.29-.028*k),.006,-.128+.104*k),Vector3(.285,.061,.092),trim,yaw)
-			oval(Vector3(.17*s,.018,0),Vector3(.337,.091,.206),main,-s*.2)
-			surface.set_material(material)
-			parts.append(surface.commit())
-		return parts

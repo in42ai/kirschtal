@@ -22,36 +22,45 @@ from forms import Part
 from fracture import BREAKABLE, fracture
 from alps import alpen
 from spring import quelle
-from market import markt, muhlhaus, hausblau, hausrosa
+from rocks import stein, steinplatte, steinmann
 from pond import weide, birke, schilf, seerose
-from picnic import knoedel
-from orchard import kirsche, tanne
-from village import haus, backstube, scheune, glockenturm, aussicht
-from towers import muehle, gelee, besen, brause, ausbau
-from characters import laeufer, sieb, segler, sahne, tante, spieler
-from harvest import ernte, bowlingei
+from picnic import knoedel, laufhund, naschen, scherben, sieg
+from orchard import kirsche, tanne, obstgarten
+from houses import haus, backstube, hausblau, hausrosa, markt
+from landmarks import scheune, glockenturm, aussicht, muhlhaus, bruecke
+from towers import muehle, gelee, besen, brause, ausbau, geschosse
+from thieves import laeufer, sieb, segler, sahne, tante, gepaeck, ausruestung
+from figure import spieler
+from harvest import ernte, bowlingei, riesenkern, ruf
 from woodland import hase, goldhase, reh, waschbaer
 from river import baer, fisch
-from raiders import maulwurf, holzfaeller, schleim, tropf, ballon, riese, gepaeck
-from specials import bienenstock, eis, chili, box, ventilator, banane
-from picnic import laufhund
-from fair import schatz
-from clearing import biber, damm, pilze, kuerbis, zaun, pulverfass, vogelhaus, laterne
+from raiders import maulwurf, holzfaeller, schleim, tropf, ballon, riese
+from mischief import kirschbombe, zielring, steg, staub, scholle, welle
+from specials import bienenstock, eis, chili, box, ventilator, banane, wirkung
+from fair import schatz, marke, funkel, podest, kerne
+from merchant import haendler, bauschild
+from beaver import biber, damm
+from birds import blaumeise, dompfaff, feder, kernbeisser
+from clearing import pilze, kuerbis, zaun, pulverfass, vogelhaus, laterne, mast, wimpel, stuetze, schatzmarke
 
-BUILDERS = (knoedel, laeufer, sieb, segler, sahne, tante, spieler, ernte, bowlingei,
-            muehle, gelee, besen, brause, ausbau, haus, backstube, scheune,
-            glockenturm, aussicht, kirsche, tanne, alpen,
-            weide, birke, schilf, seerose, markt, muhlhaus, hausblau, hausrosa, quelle,
+BUILDERS = (knoedel, laeufer, sieb, segler, sahne, tante, spieler, ernte, bowlingei, riesenkern, ruf,
+            muehle, gelee, besen, brause, ausbau, geschosse, haus, backstube, scheune,
+            glockenturm, aussicht, kirsche, tanne, obstgarten, alpen,
+            weide, birke, schilf, seerose, markt, muhlhaus, bruecke, hausblau, hausrosa, quelle,
             hase, goldhase, reh, waschbaer, baer, fisch,
-            biber, damm, pilze, kuerbis, zaun, pulverfass, vogelhaus, laterne,
-            schatz,
-            laufhund,
-            bienenstock, eis, chili, box, ventilator, banane,
-            maulwurf, holzfaeller, schleim, tropf, ballon, riese, gepaeck)
+            biber, damm, dompfaff, blaumeise, kernbeisser, feder,
+            pilze, kuerbis, zaun, pulverfass, vogelhaus, laterne, mast, wimpel, stuetze, schatzmarke,
+            stein, steinplatte, steinmann,
+            schatz, marke, funkel, podest, kerne, haendler, bauschild,
+            laufhund, naschen, sieg, scherben,
+            bienenstock, eis, chili, box, ventilator, banane, wirkung,
+            maulwurf, holzfaeller, schleim, tropf, ballon, riese, gepaeck, ausruestung,
+            kirschbombe, zielring, steg, staub, scholle, welle)
 
 
-def palette():
-    material = bpy.data.materials.new("Festfarben")
+def palette(name):
+    """Only the name matters to the game. The import swaps in game/paint/<name>.tres."""
+    material = bpy.data.materials.new(name)
     nodes = material.node_tree.nodes
     shader = nodes['Principled BSDF']
     shader.inputs['Roughness'].default_value = .64
@@ -66,13 +75,13 @@ def export(builder):
     builder()
     if Part.fracture:
         fracture(builder.__name__)
-    paint = palette()
+    still, windy, alive = palette("festfarben"), palette("wind"), palette("mimik")
     for part in Part.parts:
-        part.mesh(paint)
+        part.mesh(alive if any(part.rig) else windy if any(part.sway) else still)
     bpy.context.view_layer.update()
-    dest = MODELS / (builder.__name__ + ("_teile.glb" if Part.fracture else ".glb"))
+    dest = args.out / (builder.__name__ + ("_teile.glb" if Part.fracture else ".glb"))
     bpy.ops.export_scene.gltf(filepath=str(dest), export_format="GLB",
-                              export_animations=False, export_texcoords=False, export_cameras=False)
+                              export_animations=False, export_cameras=False, export_extras=True)
     data = dest.read_bytes()
     size = struct.unpack_from('<I', data, 12)[0]
     gltf = json.loads(data[20:20+size])
@@ -98,7 +107,7 @@ def proof(path, models, view):
     cols = ceil(len(models)/rows)
     for i, (name, span) in enumerate(models):
         bpy.ops.object.select_all(action='DESELECT')
-        bpy.ops.import_scene.gltf(filepath=str(MODELS / (name + ".glb")))
+        bpy.ops.import_scene.gltf(filepath=str(args.out / (name + ".glb")))
         if panorama:
             break
         for o in bpy.context.selected_objects:
@@ -160,6 +169,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("models", nargs="*")
 parser.add_argument("--proof", type=Path)
 parser.add_argument("--teile", action="store_true")
+parser.add_argument("--out", type=Path, default=MODELS)
 parser.add_argument("--view", type=float, default=.23)
 args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
 if args.teile:
@@ -167,7 +177,7 @@ if args.teile:
     BUILDERS = tuple(b for b in BUILDERS if b.__name__ in BREAKABLE)
 if not set(args.models).issubset({f.__name__ for f in BUILDERS}):
     parser.error("Unknown model")
-MODELS.mkdir(exist_ok=True, parents=True)
+args.out.mkdir(exist_ok=True, parents=True)
 models = []
 for build in BUILDERS:
     if not args.models or build.__name__ in args.models:

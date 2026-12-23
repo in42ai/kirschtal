@@ -39,28 +39,32 @@ Zwei Biber formen den Bach mit ihren Dämmen. Regen spült Blutspuren von der Wi
 
 ### Erste Karte · Das Kirschtal
 
-![Blick auf Knödels Festwiese zwischen Bergdorf, Steinbrücke und terrassierten Kirschgärten](konzept/kirschtal.png)
+![Knödel hütet seine Kirschschüssel, während Diebe aus der Schlucht stürmen und zwei Spieler einen Graben ausheben](konzept/kirschtal.png)
 
-*Konzeptbild für Landschaft, Licht und Materialien. Die Perspektive zeigt einen Ausschnitt der Karte. Die Größenverhältnisse stimmen wir im spielbaren Gelände ab.* [Bildprompt](konzept/kirschtal.prompt.txt)
+*Titelbild für Landschaft, Licht und Materialien, gerendert aus den Modellen des Spiels mit [art/poster.py](art/poster.py). Größen und Abstände sind für das Bild gestellt. Die ursprüngliche Beschreibung des Tals steht im [Bildprompt](konzept/kirschtal.prompt.txt).*
 
-Knödels Festwiese liegt in einem Talkessel. Vom Glockenturm sieht man über die Dächer bis zum gegenüberliegenden Aussichtsturm. Auf dem Weg hinunter verschwindet die Wiese für einen Moment hinter einer Kuppe. An der nächsten Kehre tauchen die roten Wimpel über Knödels Stuhl wieder auf. Die fernen Gipfel bilden die Kulisse. Im spielbaren Tal selbst liegen zwischen Wiese und Pass rund 30 Höhenmeter.
+Knödel sitzt mitten auf einem gepflasterten Dorfplatz mit 50 Metern Durchmesser. Häuser, Backstube und Glockenturm bilden einen Ring um den Platz, Marktstände stehen an seinem Rand. Auf dem Pflaster bleibt Platz für Gräben und Türme. Rote Wimpel zeigen das Ziel schon von den Zufahrten aus. Die fernen Gipfel bilden die Kulisse. Im spielbaren Tal selbst liegen zwischen Platz und Pass rund 30 Höhenmeter.
 
-| Zugang zur Festwiese | Landschaft und Orientierung | Taktische Entscheidung |
+| Zugang zum Dorfplatz | Landschaft und Orientierung | Taktische Entscheidung |
 |---|---|---|
-| Links durch die Glockengasse | Fachwerkhäuser mit Ziegeldächern, Backstube, Marktstände und ein schlanker Glockenturm säumen eine enge Pflasterstraße. | Die Gasse bündelt die Diebe. Wer eine Scheune abreißt, schafft Platz für einen Turm und öffnet zugleich einen Durchgang durch den Hof. |
-| Geradeaus durch den Hohlweg | Zwischen moosigen Felswänden führt ein alter Karrenweg unter einer steinernen Bogenbrücke hindurch. | Von der Brücke lässt sich der Eingang überwachen. Bricht sie ein, verliert die obere Straße ihre Verbindung. Unten müssen die Diebe einen Weg um oder durch die Trümmer finden. |
-| Rechts durch die Kirschgärten | Die Passstraße führt oben über die Brücke und fällt in Serpentinen zwischen Trockenmauern, Obstterrassen und einem hölzernen Aussichtsturm ab. | Eine Terrasse bietet freie Sicht auf mehrere Kehren. Wer die Kurven zu einer Rinne verbindet, baut eine lange Bahn fürs Kernkegeln, riskiert aber eine Abkürzung für die Diebe. |
+| Von Norden durch die Schlucht | Zwischen Felswänden führt ein Karrenweg unter einer steinernen Bogenbrücke hindurch. Oben verbindet ein Höhenweg die Brücke mit dem Aussichtsturm. | Kürzester Weg ins Dorf. Von der Brücke lässt sich der Eingang überwachen. Bricht sie ein, müssen die Diebe einen Weg um oder durch die Trümmer finden. |
+| Von Westen über den Hofweg | Die breite Straße läuft an der Scheune und einem Hof vorbei durch offene Wiesen. | Viel Platz für Labyrinthe schon vor dem Dorf. Fällt die Scheune, kosten Reparaturen wieder den vollen Preis. |
+| Von Osten durch die Kirschgärten | Die Passstraße fällt in Serpentinen durch die Obstwiesen und quert den Mühlbach an einer Furt. | Längster Weg mit mehreren Kehren für Türme. Wer die Kurven zu einer Rinne verbindet, baut eine lange Bahn fürs Kernkegeln, riskiert aber eine Abkürzung für die Diebe. |
 
 Die Hauptformen, Straßen, Sichtachsen und Bauflächen werden von Hand entworfen. Ein Startwert variiert Nebenpfade, Baumgruppen und kleinere Geländefalten in festgelegten Bereichen. Jeder Eingang hat anfangs einen begehbaren Weg zum Ziel. Im Teamduell werden auch die Varianten gespiegelt. An jeder Route bleiben zusammenhängende Flächen für eigene Labyrinthe frei.
+
+**Das Dorf hat Aufgaben.** An einem Marktstand verkauft der Händler Ausrüstung. Der Glockenturm meldet vor jeder Welle die Angriffswege. Die Backstube heilt Spieler in der Nähe, die Scheune halbiert die Kosten für Turmreparaturen. Ein Gebäude hilft, solange mindestens die Hälfte seiner Teile steht. Danach fehlt seine Hilfe, bis es jemand am Bauschild gegen Marken wieder aufbaut. So lohnt es sich, Diebe schon vor den Häusern abzufangen.
+
+**Tempo.** Auf den Landstraßen rennen die Diebe und werden erst im Dorf langsamer. Damit bleiben die Wellen trotz der langen Anmarschwege dicht genug, dass Umwege durch Gräben die späten Wellen entscheiden.
 
 Am Waldrand wechseln sich kleine Baumgruppen und offene Wiesen ab. Hasen, Rehe, Waschbären und Bären ziehen zwischen den Bäumen umher. Schüsse und Einschläge lösen kurze Fluchten aus. Der Host wählt die Wege und übermittelt Ziel und Zeiten. Wer den seltenen Goldhasen trifft, erhält 25 Marken. Alle Spieler sehen dieselbe Bewegung. Die Tiere gehören zu keiner Welle.
 
 ### Der Mühlbach und der Badesee
 
-Südöstlich der Festwiese stürzt der Mühlbach über einen moosigen Felsvorsprung. Am Wasserrad vorbei fließt er in den Badesee. Dort stehen Weiden und Birken. Zwischen Schilf und Seerosen ziehen kleine Fische ihre Kreise. Am flachen Westufer kann man aus dem knapp über fünf Meter tiefen See wieder an Land laufen.
+Im Osten stürzt der Mühlbach über einen moosigen Felsvorsprung. Er fließt am Wasserrad vorbei, durch die Furt der Kirschgärten und in den Badesee südlich des Dorfs. Dort stehen Weiden und Birken. Zwischen Schilf und Seerosen ziehen kleine Fische ihre Kreise. Am flachen Westufer kann man aus dem knapp über fünf Meter tiefen See wieder an Land laufen.
 
 - Figuren schwimmen selbstständig an der Oberfläche. Umschalt taucht ab, die Leertaste bringt sie wieder hoch. Unter Wasser verändern sich Licht, Sichtweite und Klang. Die Baukamera behält freie Sicht.
-- Der Wasserspiegel liegt einen Meter unter der Festwiese. Alle auf dieser Höhe offenen, mit der Quelle verbundenen Flächen füllen sich. Ein Damm kann den Zufluss unterbrechen und den abgetrennten Bereich trockenlegen. Das Wasserrad hält an, wenn der Bach am Rad trockenfällt.
+- Der Wasserspiegel liegt einen Meter unter dem Dorfplatz. Alle auf dieser Höhe offenen, mit der Quelle verbundenen Flächen füllen sich. Ein Damm kann den Zufluss unterbrechen und den abgetrennten Bereich trockenlegen. Das Wasserrad hält an, wenn der Bach am Rad trockenfällt.
 - Geflutete Gräben bremsen Bodendiebe um 28 %. Diebe können sich weiter aus Gruben befreien. Türme brauchen ein trockenes Fundament.
 - Für die Synchronisierung reicht der veränderte Boden. Alle Teilnehmer bestimmen die Wasserfläche auf demselben Halbmeter-Raster. Der Pegel ist fest, die Wirkung von Durchstich und Damm sofort sichtbar. Strömung und Wasserfall sind optische Effekte. Eine Simulation von Wassermengen, Druck und langsamer Ausbreitung ist nicht vorgesehen.
 
@@ -94,13 +98,13 @@ Alle festen Spielobjekte lassen sich beschädigen und zerstören. Knödel ist da
 
 Schleime teilen sich ab der zweiten Welle. Maulwürfe und Holzfäller öffnen ab der dritten Welle Wege unter und über Hindernisse. Bombenballons gefährden ab der vierten Welle die Türme. Jede fünfte Welle bringt mindestens einen Boss. Ab Welle 30 greifen immer vier Bosse an. Bienen verfolgen Flugziele. Eis, Chili und Bananenschalen halten Gruppen auf oder schwächen sie. Boxhandschuh und Ventilator schleudern die Diebe zurück.
 
-Auf **3–6** stehen Kernmühle, Geleekocher, Brausekessel und Schneebesen zur Wahl. Über **E** am Turm oder per Klick von oben lassen sich die fünf Stufen ausbauen, der Turm reparieren oder verkaufen. Auf Stufe 3 entscheidet sich der Besitzer für eine von zwei Spezialisierungen. Die Vorschau zeigt das Modell und die neuen Werte vor dem Kauf. Vor einer neuen Gefahr zeigt die Vorschau, was sie umgeht und welches Werkzeug hilft. Die erste Baupause führt direkt am ersten Zugang durch Graben, Aufschütten und Turmsetzen.
+Auf **3–6** stehen Kernmühle, Geleekocher, Brausekessel und Schneebesen zur Wahl. Neue Spieler lernen sie einzeln kennen: In den ersten vier Wellen kommt je ein Turm dazu, der Schneebesen rechtzeitig vor dem ersten Deckelsegler. Wer Welle 4 schon einmal erreicht hat, kann sofort alle bauen. Über **E** am Turm oder per Klick von oben lassen sich die fünf Stufen ausbauen, der Turm reparieren oder verkaufen. Auf Stufe 3 entscheidet sich der Besitzer für eine von zwei Spezialisierungen. Die Vorschau zeigt das Modell und die neuen Werte vor dem Kauf. Vor einer neuen Gefahr zeigt die Vorschau, was sie umgeht und welches Werkzeug hilft. Die erste Baupause führt direkt am ersten Zugang durch Graben, Aufschütten und Turmsetzen.
 
 ## Gestaltung und Produktion
 
-**Handgeformtes Kirschfest.** Warmes Nachmittagslicht fällt auf Ziegeldächer und cremefarbene Emaille. Kirschrotes Karo markiert den Festplatz. Die tiefvioletten Diebe heben sich vom Gras ab. Aus der Höhe erkennt man sie an Sieb, Löffel oder Deckelflügeln.
+**Handgeformtes Kirschfest.** Warmes Nachmittagslicht fällt auf Ziegeldächer und cremefarbene Emaille. Kirschrotes Karo markiert den Festplatz. Die tiefvioletten Diebe heben sich vom Gras ab. Aus der Höhe erkennt man sie an Sieb, Löffel oder Deckelflügeln. Aus der Nähe verraten Augen, Mund und Ohren, ob sie sich anschleichen, wüten, Schmerzen haben oder in Panik durch die Luft fliegen.
 
-- **Bewuchs nach Standort.** Auf der Festwiese wachsen kurzes Gras, Klee und Gänseblümchen. An den Wegrändern stehen hohe Gräser und Wildblumen. Knorrige Kirschbäume tragen schwere Fruchtbüschel. In den schattigen Felsspalten wachsen Farne, am Kamm stehen dunkle Tannen in unregelmäßigen Gruppen. Wind bewegt Halme, Kronen und Wimpel.
+- **Bewuchs nach Standort.** Auf den Wiesen am Dorf wachsen kurzes Gras, Klee und Gänseblümchen. An den Wegrändern stehen hohe Gräser und Wildblumen. Knorrige Kirschbäume tragen schwere Fruchtbüschel. In den schattigen Felsspalten wachsen Farne, am Kamm stehen dunkle Tannen in unregelmäßigen Gruppen. Wind bewegt Halme, Kronen und Wimpel.
 - **Spuren im Boden.** Karrenräder haben Furchen in den Lehm gedrückt. Zwischen Pflastersteinen wächst Unkraut. Beim Graben bricht die Grasnarbe auf und legt Wurzeln, rötlichen Ton und steinige Schichten frei. Straßenbelag und Bewuchs verschwinden genau dort, wo der Boden wegbricht. Frischer Aushub bleibt als solcher erkennbar. Die Erdwälle gehen weich ineinander über, ohne sichtbares Bauraster.
 - **Sicht aus beiden Kameras.** Baumkronen, Dächer und Brückenbögen, die in der Bauansicht den anvisierten Boden verdecken, werden lokal ausgeblendet. Unter der Brücke zeigt die Vorschau eindeutig, auf welcher Ebene gebaut wird. Hohe Wälle verdecken weder Warnzeichen noch die markierte Route.
 
@@ -113,7 +117,7 @@ Auf **3–6** stehen Kernmühle, Geleekocher, Brausekessel und Schneebesen zur W
 
 ### Boden und Wege
 
-- Pro Spielfeld 224 × 224 × 48 Meter mit 50 cm Abstand zwischen den Dichtewerten. Die Höhe umfasst 10 Meter unter der Festwiese, 30 Meter bis zum Pass und 8 Meter für Aufschüttungen darüber. Das sind rund 37,3 MiB Rohdaten bei 16 Bit je Wert, zuzüglich Geometrie, Kollision und Wegdaten. Das volle 3D-Feld erlaubt Unterhöhlungen und mehrere begehbare Flächen übereinander. Ein einfacheres [Höhenfeld](https://docs.godotengine.org/en/stable/classes/class_heightmapshape3d.html) würde diese Möglichkeit ausschließen.
+- Pro Spielfeld 224 × 224 × 62 Meter mit 50 cm Abstand zwischen den Dichtewerten. Die Höhe umfasst 24 Meter unter dem Dorfplatz mit unzerstörbarem Grundgestein ab rund 21 Metern, 30 Meter bis zum Pass und 8 Meter für Aufschüttungen darüber. Das sind rund 48,1 MiB Rohdaten bei 16 Bit je Wert, zuzüglich Geometrie, Kollision und Wegdaten. Das volle 3D-Feld erlaubt Unterhöhlungen und mehrere begehbare Flächen übereinander. Ein einfacheres [Höhenfeld](https://docs.godotengine.org/en/stable/classes/class_heightmapshape3d.html) würde diese Möglichkeit ausschließen.
 - Wandfelder, Eckpfosten, Dachsegmente, Äste und Stammabschnitte besitzen eigene Kollisionsformen. Sobald ein Bauteil seinen Halt verliert, bewegt es sich auf dem Host als physikalischer Körper. Die Gäste erhalten die Flugbahn über die laufenden Zustandsmeldungen, Bruch und Endlage über geordnete Ereignisse. Ruhende Trümmer gehen in die Wegfindung ein. Abgetrennte Erde landet als erneut grabbares Material.
 - Gras und kleine Pflanzen werden abschnittsweise gemeinsam gezeichnet, entfernte Baumgruppen und Gebäude mit vereinfachten Modellen. Der Host gleicht zerstörbare Bäume, Gebäude, Brückenteile und blockierende Trümmer zwischen den Spielern ab. Einzelne Halme und fliegende Blätter bleiben lokal.
 - Die Oberfläche entsteht mit **Surface Nets** aus den Übergängen zwischen Erde und Luft. Nach einer Änderung nur betroffene Abschnitte samt Rändern neu berechnen. Arbeits-Threads berechnen Daten, der Hauptthread übernimmt passende Versionen von Geometrie und Bodenkollision zusammen. Veraltete Ergebnisse dürfen neuere Änderungen nie überschreiben. [Godot zu Threads](https://docs.godotengine.org/en/stable/tutorials/performance/thread_safe_apis.html) · [Kollision für Gelände](https://docs.godotengine.org/en/stable/classes/class_concavepolygonshape3d.html)
@@ -121,7 +125,7 @@ Auf **3–6** stehen Kernmühle, Geleekocher, Brausekessel und Schneebesen zur W
 
 ### Multiplayer ohne dedizierten Spielserver
 
-Version **0.2.0** verwendet für LAN und Internet dieselbe Lobby, dieselben Spielregeln und denselben Abgleich der Spielwelt. Die Spielinstanz des Hosts berechnet die Partie.
+Version **0.3.0** verwendet für LAN und Internet dieselbe Lobby, dieselben Spielregeln und denselben Abgleich der Spielwelt. Die Spielinstanz des Hosts berechnet die Partie.
 
 1. **Heimnetz.** Jeder Gast verbindet sich per ENet mit der lokalen IPv4-Adresse des Hosts auf UDP-Port 28763. Die Adresse kommt aus der Antwort auf die LAN-Suche oder aus der manuellen Eingabe über **Direkt mit IP verbinden**. Die Lobby und das Pausenmenü zeigen dem Host seine verfügbaren Adressen samt Netzwerkadapter an.
 2. **Internet.** Für jeden Beitritt tauschen Host und Gast über öffentliche Nostr-Relays signierte, verschlüsselte Nachrichten aus. [Godots WebRTC](https://docs.godotengine.org/en/stable/tutorials/networking/webrtc.html) und die [Desktop-Erweiterung](https://github.com/godotengine/webrtc-native/releases/tag/1.2.2-stable) prüfen direkte Verbindungswege mit ICE und STUN. Scheitern alle direkten Wege, kann der Gast dieser Partie nicht beitreten. Bei 16 Menschen unterhält der Host [15 Verbindungen](https://docs.godotengine.org/en/stable/classes/class_webrtcmultiplayerpeer.html). KI benötigt keine Leitung.
@@ -164,7 +168,7 @@ Die [Projektseite](docs/index.html) liegt in `docs/`. Die [Downloads](https://gi
 | 4. Ganze Partie im Kirschtal | Alle Wellen, Türme, Gegner, Teamregeln und KI spielen. Solo, 16er-Koop, 8 gegen 8 und gemischte KI-Besetzung prüfen. Gleichzeitige Eingaben dürfen weder Geld verdoppeln noch gegnerischen Boden verändern. Sieg, Niederlage, Remis, Abbrüche und Revanche prüfen. |
 | 5. Auslieferung | Bild, Ton, Steuerung und Einführung im fertigen Spiel prüfen. Desktop-Builds für macOS, Windows und Linux auf dem jeweiligen System starten. Vollständige Partien ohne Testboni sowie echten Beitritt über verschiedene Internetanschlüsse nachweisen. |
 
-**Kartenprüfung.** Alle drei Wege vor und nach Erdarbeiten in beiden Kameras ablaufen. Unter der Brücke bauen, während oben Gegner vorbeilaufen. Dann ein Widerlager untergraben und auf allen Clients prüfen, ob Brücke, Trümmer und beide Routen übereinstimmen. Aufnahmen vom Pass, aus der Gasse und direkt über der Wiese müssen auch während einer Welle das Ziel, die Zugänge und freie Bauflächen erkennen lassen.
+**Kartenprüfung.** Alle drei Wege vor und nach Erdarbeiten in beiden Kameras ablaufen. Unter der Brücke bauen, während oben Gegner vorbeilaufen. Dann ein Widerlager untergraben und auf allen Clients prüfen, ob Brücke, Trümmer und beide Routen übereinstimmen. Aufnahmen vom Pass, aus der Schlucht und direkt über dem Platz müssen auch während einer Welle das Ziel, die Zugänge und freie Bauflächen erkennen lassen.
 
 **Messziele.** Ab Schritt 3 den Lasttest mit 150 aktiven Gegnern insgesamt, 100 ms Netzumlaufzeit und 2 % Paketverlust wiederholen. Bei 95 % der angenommenen Erdarbeiten sollen Kollision und Route beim Host innerhalb von 250 ms aktualisiert sein. Bildzeiten und Änderungsdauer als 95. und 99. Perzentil, Gesamt-Upload des Hosts und Abweichungen protokollieren. Das Grafikziel von 60 Bildern/s bei 1080p auf einem dokumentierten Referenzrechner mit vollständig ausgestattetem Dorf und dichtem Bewuchs getrennt vom lokalen Mehrprozesstest prüfen.
 

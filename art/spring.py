@@ -1,88 +1,109 @@
-"""Mossy limestone spring, facing west at the eastern edge of the mill pond."""
-from math import cos, sin
-from random import Random
+"""Mossy limestone spring, facing west at the eastern edge of the mill pond.
 
-from forms import Part, V, Z, angles, radial, PINE, LEAF, BARK
+A wayside shrine stands on the ledge beside the cascade. Its candle never goes out.
+"""
+from math import sin
+
+from mathutils import Vector as V
+
+from clay import Clay, bake, block as slab, join, mix, noise, half, both
+from forms import Z, angles, radial
+from kit import hewn, pick, plank, reseed, rng, wobble
+from rocks import block, fern, flower, moss, rock_paint
+
+
+def cliff():
+    """Pillars left and right of the fall. Index, then height of the crown."""
+    crowns = (9.6, 11.9, 10.5, 9., 7.4, 5.5)
+    rocks, tops = [], []
+    for side in (-1, 1):
+        for i, crown in enumerate(crowns):
+            y = -1-side*(3.9+i*2.3)
+            high = crown+wobble(.5)
+            rocks.append(block((4., y, high*.5+.6), (3.3, 2.0, high*.55), 100+i+side*20, 16))
+            tops.append((3.4, y, high))
+            step = high*rng.uniform(.42, .62)
+            rocks.append(block((1.75, y+wobble(.5), step*.5), (1.65, 1.75, step*.62), 200+i+side*20, 15))
+    for i in range(14):
+        rocks.append(block((1.2, 15.2-i*2.3, -1.7+wobble(.4)), (1.75, 1.75, 2.6), 300+i, 14))
+    # The lip the brook leaps from, hollowed behind the water.
+    rocks.append(block((3.6, -1, 2.6), (3.3, 3.2, 3.75), 400, 16))
+    rocks.append(slab((5.1, -.9, 2.4), (8., 23, 7.4), .4).shift(lambda q: .28*noise(q, 1.3, 31)))
+    return rocks, tops
 
 
 def quelle():
-    p = Part("Quelle")
-    rng = Random(122)
-    limestone = ["827570","756963","938778","968a77","706766","8e7c68"]
-    moss = ["697c3b","779241","516634","8aa847","586d37"]
+    reseed(122)
+    p = Clay("Quelle")
+    p.use("stone").box((4.9, 0, -4.167), (7.576, 31.356, 14.666), "5a5058")
+    p.use("gloss").box((4.287, -1, 6.298), (8.738, 3.248, .104), "459d9c")
+    rocks, tops = cliff()
+    # Nothing above the pool may stand in the way of a shot across it.
+    wall = both(join(.25, *rocks), half((.06, 0, 0), (-1, 0, 0), 40), .12)
+    p.clay(wall, rock_paint(7, "bda98a", "65596a"), 7600, .24, "stone", edge=.4, shade=.12)
+    for i, (x, y, z) in enumerate(tops):
+        rock = [r for r in rocks[2*i:2*i+2]]
+        moss(p, rock[0], 500+i, z*.93, 170, .16, 3.)
+        moss(p, rock[1], 520+i, rock[1].hi[2]*.74, 130, .16, 3.)
+    for s, y0 in ((-1, 1.05), (1, -3.05)):
+        for i in range(3):
+            q = block((1.+i*1.7, y0+wobble(.2), 6.3), (.95, .62, .55), 600+i+s*7, 13)
+            p.clay(q, rock_paint(12+i, "c4b292", "766a72"), 120, .1, "stone")
+            moss(p, q, 610+i+s*7, 6.45, 90, .07)
+    # What the damp air lives on: ferns on the ledges, tongues of ivy, two crooked firs.
+    front = join(.1, *rocks)
+    for side in (-1, 1):
+        for i in range(17):
+            y = -1-side*rng.uniform(2.3, 13)
+            z = rng.uniform(1.2, 8.)
+            hit = front.on((9, y, z), [(-1, 0, .12)], 12)[0]
+            if hit[0] > 7 or hit[0] < .5:
+                continue
+            fern(p, V(hit)+V((.1, 0, -.05)), rng.uniform(.55, .95), 7)
+        for i in range(8):
+            y = -1-side*rng.uniform(2.6, 12)
+            z = rng.uniform(2.5, 7.)
+            for k in range(11):
+                hit = front.on((9, y+.13*sin(k*1.7+i), z-k*.19), [(-1, 0, 0)], 12)[0]
+                a, size = V(hit)-V((.05, 0, 0)), .27*(1-.045*k)
+                d = V((-.25, wobble(.6), -1)).normalized()*size
+                s = d.cross(V((1, 0, 0))).normalized()*size*.5
+                tone = mix(pick(("4f8f35", "3c7432", "6aa83c")), "b9d060", rng.random()*.25)
+                p.use("leaf", .16).add([a, a+d*.45+s, a+d, a+d*.45-s], [(0, 1, 2, 3)], [tuple(tone)]*4, False, .2)
+    for y, z, h in ((-8.6, 9.6, 4.4), (4.9, 11.2, 3.4), (8.6, 8.2, 5.)):
+        conifer(p, V((3.6, y, z)), h)
+    shrine(p, V((.98, 1.72, 6.62)))
+    for i in range(9):
+        flower(p, (rng.uniform(1.1, 3.), -1+pick((-1, 1))*rng.uniform(2.1, 2.7), 6.75), rng.uniform(.3, .55), pick(("daisy", "bell", "pink")))
+    for q in p.points:
+        if q.z > -.24:
+            q.x = max(q.x, .037)
+    bake([p], 1.6, 40, .75, floor=False)
 
-    def stone(x, z, low, high, rx, rz, color, cap=False):
-        # z is the Godot depth here. Keep the shot-clear strip beneath the lip.
-        rings = []
-        shape = [(cos(a)*rng.uniform(.91,1.08),sin(a)*rng.uniform(.934,1.09))
-                 for a in angles(10)]
-        lean = rng.uniform(-.29,.29)
-        for t, scale in [(0,.72),(.126,1),(.829,.95),(1,.72)]:
-            edge = []
-            for dx,dz in shape:
-                u = x + rx*scale*dx + t*.18
-                v = z + rz*scale*dz + t*lean
-                h = low + (high-low)*t + rng.uniform(-.048,.048)
-                if h>-.2:
-                    u = max(u,.037)
-                if -.89 < v < 2.89 and h<6.56:
-                    u = max(u,.241)
-                edge.append(V((u,-v,h)))
-            rings.append(edge)
-        p.strips(rings,color,False,shade=.45)
-        if cap:
-            top = rings[-1]
-            middle = sum(top,V())/len(top)
-            lower = [a.lerp(b,.6)+V((-.041,0,-.076)) for a,b in zip(rings[-2],top)]
-            p.strips([lower,[pt+Z*.124 for pt in top],
-                      [pt.lerp(middle,.462)+Z*.261 for pt in top]],
-                     rng.choice(moss),False,shade=.49)
-            for i in [3,4,5,6]:
-                tip = lower[i] + Z*.108
-                p.ball(tip,(.233,.312,rng.uniform(.15,.43)),rng.choice(moss),6,smooth=False)
-        return rings[-1]
 
-    # Backfill along the entire pond bed. Two recessed banks flank the cascade.
-    p.box((4.111,0,-4.167),(7.576,31.356,14.666),"615b52")
-    p.box((4.786,-.876,3.376),(7.619,22.938,5.576),"655755")
-    p.box((1.977,-1,5.998),(3.924,3.945,.632),"675952",bevel=.083)
-    p.box((4.287,-1,6.298),(8.738,3.248,.104),"459d9c")
-    for j in range(7):
-        stone(7.716,-2.445+j*1.126,5.477,rng.uniform(6.451,7.625),
-              1.362,1.14,rng.choice(limestone),True)
-    for j in range(14):
-        z = -15+j*2.319
-        stone(1.122,z,-11.44,-.946,1.952,2.139,rng.choice(limestone))
-        stone(1.883,z,-2.014,3.822,1.993,1.92,rng.choice(limestone),True)
-        stone(.044,z,-2.848,-.343,1.324,1.539,rng.choice(limestone))
-    for sign in (-1,1):
-        for i in range(6):
-            z = 1+sign*(3.627+i*2.33)
-            top = [9.56,11.86,10.48,9.047,7.406,5.52][i]+rng.uniform(-.49,.464)
-            stone(4.036,z,2.461,top,3.288,2.101,rng.choice(limestone),True)
-            stone(1.791,z,2.614,top*.791,1.764,1.824,rng.choice(limestone),True)
-            for j in range(3):
-                base = V((rng.uniform(.862,1.375),-z+rng.uniform(-.724,.724),top*.788))
-                for a in angles(8):
-                    p.leaf(base,base+radial(a)*.577+Z*rng.uniform(.248,.95),
-                           rng.uniform(.092,.205),rng.choice([PINE,LEAF,"95ae49"]))
-                p.path([base,base-V((.521,.099,.053)),base-V((.806,.136,.413)),
-                        base-V((.793,.112,1.307))],[.109,.115,.084,.013],rng.choice(moss),5)
-            if i in (0,1,2,4,5):
-                trunk = V((rng.uniform(3.094,4.958),-z,top-.428))
-                height = min(rng.uniform(3.51,5.594),14.953-top)
-                p.rod(trunk,trunk+Z*height*.831,.144,BARK,7,.057,False)
-                for k in range(5):
-                    root = trunk+Z*height*(.237+k*.14)
-                    w = height*(.239-.03*k)
-                    edge = [root+radial(a+k*.39)*w*rng.uniform(.84,1.218)
-                            +Z*(.267 if n%2 else -.234) for n,a in enumerate(angles(14))]
-                    p.strips([[root],edge,[root+Z*height*.296]],rng.choice(
-                        ["275342","214837","2a6245","305843"]),False,shade=.51)
-    for i in range(6):
-        x = .117+rng.uniform(.123,.244)
-        p.ball((x,1.293-i*.872,5.765),(.159,.523,.378),"5f6650",8,smooth=False)
+def conifer(p, at, h):
+    p.use("wood").path([at-Z*.6, at+V((-.12, .1, h*.4)), at+V((.05, 0, h*.95))], [.17, .11, .03], "6a4530", 6)
+    for k in range(5):
+        t = k/5
+        low, r = h*(.16+t*.74), h*.27*(1-t*.8)
+        tone = mix("1f4d3a", "3c7a48", .3+.5*t)
+        rim = [at+radial(a+k)*r*(1 if i % 2 else .74)*(1+wobble(.1))+Z*(low-(.10 if i % 2 else 0)*h*.4) for i, a in enumerate(angles(12))]
+        p.use("leaf", .12*t+.05).add(rim+[at+Z*(low+h*.30)], [(i, (i+1) % 12, 12) for i in range(12)],
+                                    [tuple(tone*.7)]*12+[tuple(mix(tone, "a8c060", .25))], False, 0)
 
-    for vertex in p.points:
-        if vertex.z>-.24 and abs(vertex.y+1)<1.725 and vertex.z<6.229:
-            vertex.x = max(vertex.x,.033)
+
+def shrine(p, at):
+    """A roofed box on a post with a candle behind the arch."""
+    hewn(p, at-Z*.3, at+Z*.95, .13)
+    plank(p, at+V((-.02, 0, 1.0)), (.5, .5, .07), "a8622f")
+    for y in (-.18, .18):
+        p.use("wood").box(at+V((.04, y, 1.27)), (.34, .05, .5), "c98546")
+    p.box(at+V((.2, 0, 1.27)), (.04, .36, .5), "2f8577")
+    for s in (-1, 1):
+        p.use("tile").beam(at+V((0, s*.32, 1.46)), at+V((0, -s*.02, 1.80)), .52, "b8432a", .05)
+    p.use("glow").lathe(at+V((.02, 0, 1.05)), [(.05, 0), (.05, .13), (.0, .13)], "fff0c8", 8)
+    p.ball(at+V((.02, 0, 1.24)), (.022, .022, .055), "ffb030", 6)
+    p.use("gold").beam(at+V((0, 0, 1.78)), at+V((0, 0, 2.05)), .03, "ffc94f")
+    p.beam(at+V((0, -.08, 1.96)), at+V((0, .08, 1.96)), .03, "ffc94f")
+    for i in range(5):
+        flower(p, at+V((-.12, -.2+i*.1, 1.02)), .16, pick(("pink", "daisy")))

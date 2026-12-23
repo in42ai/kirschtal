@@ -9,6 +9,9 @@ var failures := 0
 var warnings := 0
 var earth := 0
 var first_dig := -1.0
+var deck := Arena.Map.BRIDGE
+var west := deck+Vector3(-14,0,0)
+var whole := (1<<(2*Arena.Bridge.REACH-1))-1
 
 
 func check(success: bool, label: String) -> void:
@@ -29,6 +32,19 @@ func reset_field() -> void:
 	warnings = 0
 	first_dig = -1
 	a.age = 0.
+
+
+# Four rows of boulders round the western landing, open towards the bridge. Centre and half size.
+func fence() -> PackedVector3Array:
+	var boxes := PackedVector3Array()
+	var half: Vector3 = a.EXTENTS.stein
+	for ring in 4:
+		for i in 40:
+			var offset := Vector2.from_angle(TAU*i/40)*(4.+1.6*ring)
+			if offset.x>0 and absf(offset.y)<2.+half.z: continue
+			boxes.append(a.ground(west.x+offset.x,west.z+offset.y)+Vector3.UP*half.y)
+			boxes.append(half)
+	return boxes
 
 
 func spawn(pos: Vector3):
@@ -69,14 +85,18 @@ func run() -> void:
 			if earth == 0: first_dig = a.age
 			earth += 1
 	)
+	# No lane leads over the bridge. Whoever stands fenced in on the western bank has to cross it.
+	var walls := fence()
+	for i in range(0,walls.size(),2): a.put("stein",walls[i]-Vector3.UP*walls[i+1].y)
+	a.rebuild()
 	var crossed := [false, false]
-	for gate in [a.ENTRY[0],a.ENTRY[2]]:
-		spawn(a.ground(gate.x,gate.y))
+	spawn(a.ground(a.ENTRY[0].x,a.ENTRY[0].y))
+	spawn(west)
 	for i in 3000:
 		advance()
 		for j in 2:
 			var p = a.enemies[j].at
-			if absf(p.x)<2 and absf(p.z+30)<2 and (p.y<3 if j==0 else p.y>8):
+			if absf(p.x-deck.x)<2 and absf(p.z-deck.z)<2 and (p.y<3 if j==0 else p.y>8):
 				crossed[j] = true
 		if a.enemies[0].at.length()<a.CONTACT and a.enemies[1].at.length()<a.CONTACT:
 			break
@@ -87,31 +107,38 @@ func run() -> void:
 
 	reset_field()
 	var preview := Routes.new()
-	preview.set_lanes(a.LANES)
-	var landing := Vector3(-8,9,-30)
+	preview.set_lanes(a.Map.ROADS)
+	preview.set_bridge(deck,a.Bridge.REACH)
+	preview.set_bridge_sections(whole)
 	preview.rebuild(a.terrain.voxels, PackedVector3Array(), true)
 	for x in [-111,111]:
 		for z in [-111,111]:
 			var corner := Vector3(x,a.terrain.height_at(x,z),z)
 			var path := preview.path(corner)
 			check(path[0].is_equal_approx(corner) and path[-1]==Vector3.ZERO, "No route from %s" % corner)
-	var full := preview.path(landing)
-	check(full.has(Vector3(3,9,-30)), "Full bridge not traversed")
-	preview.set_bridge_sections(0x1ffff & ~(7 << 10))
+	preview.rebuild(a.terrain.voxels, walls, true)
+	var full := preview.path(west)
+	check(Array(full).any(func(p): return p.x==deck.x+3 and p.y==deck.y), "Full bridge not traversed")
+	# Three strips from 2 to 4 m east of the keystone.
+	preview.set_bridge_sections(whole & ~(7 << 14))
+	preview.rebuild(a.terrain.voxels, walls, true)
+	var stopped := preview.path(west)
 	preview.rebuild(a.terrain.voxels, PackedVector3Array(), true)
-	var detour := preview.path(landing)
+	var detour := preview.path(west)
 	check(detour[-1]==Vector3.ZERO, "Broken bridge blocked a detour")
-	for p in detour:
-		check(p.x<2 or p.x>4 or absf(p.z+30)>2 or p.y==a.terrain.height_at(p.x,p.z), "Crossed missing deck in midair")
-	for x in range(-9,10):
-		for z in range(-32,-27):
-			var expected: float = a.terrain.height_at(x,z) if x>=2 and x<=4 else 9.0
-			check(preview.path(Vector3(x,9,z))[0].y==expected, "Wrong deck height at %d/%d" % [x,z])
-	preview.set_bridge_sections(0x1ffff)
-	preview.rebuild(a.terrain.voxels, PackedVector3Array(), true)
-	check(preview.path(landing)==full, "Resetting mask did not restore bridge")
+	for p in stopped+detour:
+		var q := p-deck
+		check(q.x<2 or q.x>4 or absf(q.z)>2 or p.y==a.terrain.height_at(p.x,p.z), "Crossed missing deck in midair")
+	for x in range(-13,14):
+		for z in range(-2,3):
+			var spot := deck+Vector3(x,0,z)
+			var expected: float = a.terrain.height_at(spot.x,spot.z) if x>=2 and x<=4 else 9.0
+			check(preview.path(spot)[0].y==expected, "Wrong deck height at %d/%d" % [x,z])
+	preview.set_bridge_sections(whole)
+	preview.rebuild(a.terrain.voxels, walls, true)
+	check(preview.path(west)==full, "Resetting mask did not restore bridge")
 	preview.rebuild(a.terrain.voxels, PackedVector3Array(), false)
-	check(preview.path(Vector3(0,9,-30))[0].y==a.terrain.height_at(0,-30), "Bridge flag ignored")
+	check(preview.path(deck)[0].y==a.terrain.height_at(deck.x,deck.z), "Bridge flag ignored")
 
 	var source := Vector3(8,0,0)
 	var original: int = a.terrain.checksum()
@@ -135,6 +162,12 @@ func run() -> void:
 	for i in 6: a.terrain.edit(Vector3(8,-i*1.35,0),1.7,false)
 	a.rebuild()
 	reach("Deep shaft",spawn(a.ground(8,0)))
+
+	reset_field()
+	# The straight way along the road clips the rim, which leads back to where it began.
+	for i in 2: a.terrain.edit(a.ground(2.5,-14.5),1.7,false)
+	a.rebuild()
+	reach("Crater rim on the road",spawn(a.ground(4,-15)),20.)
 
 	reset_field()
 	a.terrain.edit(Vector3(9,-5,0),2.4,false)

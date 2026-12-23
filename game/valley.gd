@@ -2,25 +2,25 @@ extends Node3D
 
 const Structure = preload("res://structure.gd")
 const Water = preload("res://water.gd")
+const Flora = preload("res://flora.gd")
 const Terrain = preload("res://terrain/terrain.gd")
-const ENTRY = [Vector2(0,-56),Vector2(-54,-10),Vector2(-17,-41)]
-const LANES = [
-	[Vector2(0,-Terrain.HALF_SIZE),Vector2(0,-64),Vector2(-1,-38),Vector2(0,-25),Vector2(2,-16),Vector2(0,-4)],
-	[Vector2(-Terrain.HALF_SIZE,-11),Vector2(-64,-11),Vector2(-44,-10),Vector2(-34,-6),Vector2(-23,-7),Vector2(-12,-2),Vector2(-4,0)],
-	[Vector2(-21,-55),Vector2(-17,-41),Vector2(-20,-34),Vector2(-14,-30),Vector2(13,-30),
-	Vector2(31,-26),Vector2(40,-18),Vector2(42,-12),Vector2(37,-9),Vector2(23,-10),
-	Vector2(17,-6),Vector2(30,0),Vector2(28,5),Vector2(16,6),Vector2(4,1)]
-]
+const Map = preload("res://map.gd")
+const Bridge = preload("res://bridge.gd")
+const ENTRY = Map.ENTRY
 const EXTENTS = {
 	"backstube":Vector3(3.35,3,2.85),"haus":Vector3(3.35,3,2.85),"scheune":Vector3(3.9,3,2.9),"glockenturm":Vector3(2,5,2),
 	"aussicht":Vector3(2,4,2),"kirsche":Vector3(.4,2,.4),"tanne":Vector3(.45,3,.45),
 	"hausblau":Vector3(3.35,3,2.85),"hausrosa":Vector3(3.35,3,2.85),"markt":Vector3(1.95,1.35,1.05),
 	"weide":Vector3(.51,2.5,.51),"birke":Vector3(.34,3,.34),"muhlhaus":Vector3(2.85,3,3.35),
-	"bruecke":Vector3(9,.5,2.15), "stein":Vector3(1,.75,1),
+	"bruecke":Vector3(Bridge.REACH,.5,2.15), "stein":Vector3(1,.75,1),
 	"pilze":Vector3(.37,.26,.34),"kuerbis":Vector3(.47,.35,.47),"zaun":Vector3(1.38,.55,.13),
 	"pulverfass":Vector3(.445,.55,.445),"vogelhaus":Vector3(.26,1.06,.22)
 }
+const ROCKS=["stein","steinplatte","steinmann"]
 const GARDEN_HP={"pilze":8,"kuerbis":18,"zaun":40,"pulverfass":18,"vogelhaus":24}
+# How far from a road its distance is still known.
+const VERGE = 8.
+const WOODS = 250
 const TOOLS = ["Kirschpistole","Schaufel","Erdwall","Kernmühle","Geleekocher","Schneebesen","Brausekessel","Kernkegeln"]
 const Towers=preload("res://towers.gd")
 const TOWERS=Towers.MODELS
@@ -32,8 +32,6 @@ const CREAM = Color("fff3d3")
 const MINT = Color("97dc93")
 const HONEY = Color("ffca60")
 const SKY = Color("71cde0")
-const COLORS = [HONEY,Color("d593eb"),SKY,CHERRY,Color("ffb521"),Color("85edff"),
-	Color("ff7326"),Color("ee2646"),Color("79f6dc"),Color("ffea3c")]
 
 var terrain = Terrain.new()
 var routes = Routes.new()
@@ -41,7 +39,7 @@ var props = {}
 var blocks = []
 var boxes = PackedVector3Array()
 var bridge_id = -1
-var bridge_sections = 0x1ffff
+var bridge_sections = (1<<(2*Bridge.REACH-1))-1
 var next_uid = 1
 var routes_dirty = true
 var last_rebuild = -1000
@@ -49,6 +47,7 @@ var dirt_revision = 0
 var knoedel
 var water
 var wheel
+var air
 var grass = {}
 var weather=preload("res://weather.gd").new(self)
 var roads: Image
@@ -59,6 +58,8 @@ var seed_value: int
 var cover = []
 var cached_models = {}
 var layouts = {}
+# Progress of the construction from 0 to 1 and what comes next.
+signal building(part:float,what:String)
 
 func model(kind:String):
 	if not cached_models.has(kind):
@@ -111,27 +112,10 @@ func setup_valley(world_seed:int, draw_world:bool):
 	local_side=draw_world
 	add_child(terrain)
 	terrain.setup(world_seed)
-	routes.set_lanes(LANES)
-	roads=Image.create(Terrain.SIZE*4,Terrain.SIZE*4,false,Image.FORMAT_RG8)
-	for lane in LANES.size():
-		var points=LANES[lane]
-		for i in range(1,points.size()):
-			var a=points[i-1]
-			var b=points[i]
-			var n=ceili(a.distance_to(b)*6)
-			for j in n:
-				var p=a.lerp(b,float(j)/n)
-				if abs(p.x)<9 and abs(p.y+30)<2 and lane==2: continue
-				var center=Vector2i((p+Vector2.ONE*Terrain.HALF_SIZE)*4)
-				for k in range(-9,10):
-					for l in range(-9,10):
-						var q=center+Vector2i(k,l)
-						if q.x<0 or q.y<0 or q.x>=roads.get_width() or q.y>=roads.get_height(): continue
-						var f=clampf((8.5-sqrt(k*k+l*l))*.5,0,1)
-						var c=roads.get_pixelv(q)
-						if lane==1: c.g=maxf(c.g,f)
-						else: c.r=maxf(c.r,f)
-						roads.set_pixelv(q,c)
+	building.emit(.42,"Dorf")
+	routes.set_lanes(Map.ROADS)
+	routes.set_bridge(Map.BRIDGE,Bridge.REACH)
+	roads=Image.create_from_data(Terrain.SIZE*4,Terrain.SIZE*4,false,Image.FORMAT_RGBAH,Voxels.paint(_roads(),4,VERGE))
 	_dress_lawn()
 	if show_visuals:
 		terrain.set_paths(ImageTexture.create_from_image(roads))
@@ -141,65 +125,89 @@ func setup_valley(world_seed:int, draw_world:bool):
 	var bowl=StaticBody3D.new()
 	add_child(bowl)
 	collider(bowl,Vector3(0,.61,0),Vector3(1.95,.61,1))
-	bridge_id=put("bruecke",Vector3(0,8,-30))
-	for entry in [["haus",-46,-16],["backstube",-37,-13],["scheune",-29,-14],["glockenturm",-20,-12],
-			["hausblau",-44,-4],["hausrosa",-33,1],["haus",-23,1],["aussicht",37,-20],
-			["markt",-38,-3],["markt",-28,-2]]:
-		put(entry[0],ground(entry[1],entry[2]),PI if entry[2]>=-4 else 0.)
-	var mill=put("muhlhaus",ground(47,26.5),-PI*.5)
+	bridge_id=put("bruecke",Map.BRIDGE+Vector3.DOWN)
+	for house in Map.VILLAGE:
+		var out=Vector2.from_angle(deg_to_rad(house[1]))
+		put(house[0],ground(out.x*house[2],out.y*house[2]),atan2(-out.x,-out.y))
+	for farm in Map.FARMS: put(farm[0],ground(farm[1],farm[2]),farm[3])
+	put("aussicht",ground(Map.LOOKOUT.x,Map.LOOKOUT.y))
+	var mill=put("muhlhaus",ground(Map.MILL.x,Map.MILL.y),-PI*.5)
 	wheel=props[mill].art.find_child("Rad",true,false)
-	for spot in [Vector2(12,21),Vector2(23,49),Vector2(41,42),Vector2(53,21),Vector2(5,35)]:
-		var p=ground(spot.x,spot.y)
-		if _clear(p,3): put("weide",p,random.randf()*TAU)
-	for row in 6:
-		for col in 6:
-			var p=ground(14+col*6+random.randf_range(-1,1),-20+row*6+random.randf_range(-1,1))
-			if _clear(p,3.8): put("kirsche",p,random.randf()*TAU)
-	for i in 235:
-		var x=random.randf_range(-59,59)
-		var z=random.randf_range(-60,57)
-		var p=ground(x,z)
-		if Vector2(x,z).length() < 48 and (abs(x)<12 or z>-22): continue
-		if _clear(p,4): put("stein" if i%6==0 else ("birke" if z>10 or i%4==0 else "tanne"),p,random.randf()*TAU)
-	for i in 32:
-		var p=ground(random.randf_range(-48,54),random.randf_range(14,48))
-		if _clear(p,4): put("birke" if i%3 else "stein",p,random.randf()*TAU)
-	for xz in [Vector2(-12,6),Vector2(11,10),Vector2(-18,10),Vector2(-35,8)]:
-		put("kirsche",ground(xz.x,xz.y))
-	_woodland()
+	building.emit(.55,"Wald")
 	_orchard()
+	_garden()
+	_woodland()
+	building.emit(.7,"Wiese")
 	if show_visuals:
 		water=Water.new()
 		add_child(water)
 		water.setup(self)
 		_meadow()
+		air=preload("res://ambience.gd").new()
+		add_child(air)
+		air.setup(self)
 	terrain.changed.connect(_reshape)
 	terrain.restored.connect(_reshape)
 	rebuild()
 
-# Kept off the roads. A pair of powder barrels can still reach passing thieves.
+# Cart tracks, paving and footpaths with their half widths. The fourth channel stays free.
+func _roads():
+	var tracks=[]
+	var paving=[[PackedVector2Array([Vector2.ZERO]),Map.SQUARE]]
+	for lane in Map.ROADS:
+		var gate=0
+		while lane[gate].length()<Map.TOWN: gate+=1
+		paving.append([lane.slice(0,gate+1),Map.STREET])
+		tracks.append([lane.slice(gate),Map.LANE_WIDTH])
+	return [tracks,paving,[[Map.line(Map.RING),Map.PATH_WIDTH],[Map.line(Map.TRAIL),Map.PATH_WIDTH]],[]]
+
+# Metres to the edge of the nearest road, negative on it.
+func road_distance(x:float,z:float):
+	var c=roads.get_pixelv(Vector2i((Vector2(x,z)+Vector2.ONE*Terrain.HALF_SIZE)*4))
+	return minf(c.r,minf(c.g,c.b))
+
+# Village gardens and rows of cherry trees on the terraces.
 func _orchard():
-	for xz in [Vector2(-1.4,-19),Vector2(-3.4,-18),Vector2(-25,-3),Vector2(-23,-4),
-			Vector2(20,-1),Vector2(22,-1)]:
-		var at=ground(xz.x,xz.y)
-		if _clear(at,.65) and _level(at,.42,.42): put("pulverfass",at)
-	for spot in [Vector2(-16,7),Vector2(-19,7),Vector2(11,14),Vector2(14,14),
-			Vector2(-42,6),Vector2(-39,6),Vector2(-36,6),Vector2(45,18)]:
-		var at=ground(spot.x,spot.y)
-		if _clear(at,1.34) and _level(at,1.23,.12): put("zaun",at)
-	for spot in [Vector2(-11,7),Vector2(14,7),Vector2(-19,11),Vector2(-34,9),Vector2(37,18)]:
+	for turn in Map.GARDENS:
+		var spot=Vector2.from_angle(deg_to_rad(turn))*42.5
+		put("kirsche",ground(spot.x,spot.y),random.randf()*TAU)
+	var area=Map.ORCHARD
+	for row in int(area.size.y/7.5)+1:
+		for col in int(area.size.x/7.5)+1:
+			var spot=area.position+Vector2(col+.5*(row%2),row)*7.5
+			var at=ground(spot.x+random.randf_range(-1,1),spot.y+random.randf_range(-1,1))
+			if _clear(at,4.6): put("kirsche",at,random.randf()*TAU)
+
+# Off the roads, but a pair of powder barrels can still reach passing thieves.
+func _garden():
+	for lane in Map.ROADS:
+		for part in [.47,.7]:
+			var i=int(lane.size()*part)
+			var ahead=(lane[i+2]-lane[i-2]).normalized()
+			for step in [0.,1.35]:
+				var spot=lane[i]+ahead.orthogonal()*(Map.LANE_WIDTH+.8)+ahead*step
+				var at=ground(spot.x,spot.y)
+				if _clear(at,.65) and _level(at,.42,.42): put("pulverfass",at)
+	var road=Map.ROADS[2]
+	for i in range(130,road.size()-40,26):
+		for side in [-1,1]:
+			var spot=road[i]+(road[i+2]-road[i-2]).normalized().orthogonal()*side*5.6
+			var at=ground(spot.x,spot.y)
+			if _clear(at,1.34) and _level(at,1.23,.12): put("zaun",at)
+	for turn in [198,317,100,77]:
+		var spot=Vector2.from_angle(deg_to_rad(turn+9))*40.
 		var at=ground(spot.x,spot.y)
 		if _clear(at,.37) and _level(at,.15,.15): put("vogelhaus",at)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=seed_value+505
-	for anchor in [Vector2(-16,8),Vector2(-37,6),Vector2(14,13),Vector2(41,17),
-			Vector2(-17,-18),Vector2(25,-18),Vector2(-42,15),Vector2(-64,-14),
-			Vector2(54,48),Vector2(64,-43),Vector2(-87,39),Vector2(18,70)]:
+	for anchor in [Vector2(-37,-20),Vector2(-28,30),Vector2(33,-22),Vector2(20,34),Vector2(-55,48),Vector2(-74,28),
+			Vector2(70,55),Vector2(94,8),Vector2(-42,78),Vector2(36,-74),Vector2(-84,-34),Vector2(62,-16)]:
 		for i in 6:
 			var pt=anchor+Vector2(rng.randf_range(-4,4),rng.randf_range(-3,4))
 			var at=ground(pt.x,pt.y)
 			if _clear(at,.6) and _level(at,.38,.38):
-				put("kuerbis" if i%3==1 else "pilze",at)
+				var uid=put("kuerbis" if i%3==1 else "pilze",at)
+				props[uid].art.rotation.y=.7*sin(at.x*7.)
 
 func _level(at:Vector3,width:float,depth:float):
 	for x in [at.x-width,at.x+width]:
@@ -207,33 +215,37 @@ func _level(at:Vector3,width:float,depth:float):
 			if absf(terrain.height_at(x,z)-at.y)>.19: return false
 	return true
 
-# Small groves with clearings between them, leaving room to build at the rim.
+# Willows by the lake, then woods in clumps that thicken towards the rim and up north. The
+# glades between them and the clearings along the lanes stay open for building.
 func _woodland():
 	var rng=RandomNumberGenerator.new()
 	rng.seed=seed_value+381
-	# Keep the original woodland belt and stagger the outer groves around it.
-	for radius in [71.,Terrain.HALF_SIZE-12.]:
-		var count=roundi(radius*2./25.)
-		for side in 4:
-			for i in count:
-				var x=(i-(count-1)*.5)*25.+rng.randf_range(-6.,6.)
-				var center=Vector2(x,radius+rng.randf_range(-3.,3.))
-				for j in 6:
-					var pos=(center+Vector2(rng.randf_range(-8.,8.),rng.randf_range(-6.,6.))).rotated(side*PI*.5)
-					var at=ground(pos.x,pos.y)
-					if not _clear(at,3.): continue
-					put("stein" if j==0 else ("birke" if j%3==0 else "tanne"),at,rng.randf()*TAU)
+	for turn in range(8,360,24):
+		var way=Vector2.from_angle(deg_to_rad(turn))
+		var at=ground(Map.LAKE[0]+(Map.LAKE[2]+5.)*way.x,Map.LAKE[1]+(Map.LAKE[3]+5.)*way.y)
+		if way.y>-.35 and _clear(at,4.): put("weide",at,rng.randf()*TAU)
+	var clumps=FastNoiseLite.new()
+	clumps.seed=seed_value
+	clumps.frequency=.036
+	var left=WOODS
+	for attempt in 2200:
+		if left==0: break
+		var spot=Vector2(rng.randf_range(-1.,1.),rng.randf_range(-1.,1.))*(Terrain.HALF_SIZE-3.)
+		var r=spot.length()
+		if r<54.: continue
+		var stone=attempt%12==0
+		if not stone and 1.6*clumps.get_noise_2dv(spot)+.8*smoothstep(50.,100.,r)+(.3 if spot.y<-50. else 0.)<.5: continue
+		if Map.CLEARINGS.any(func(c): return spot.distance_to(Vector2(c[0],c[1]))<c[2]-1.): continue
+		var at=ground(spot.x,spot.y)
+		if not _clear(at,3.): continue
+		var birch=rng.randf()<(.55 if spot.y>20. else .16)
+		put("stein" if stone else ("birke" if birch else "tanne"),at,rng.randf()*TAU)
+		left-=1
 
 func _clear(pos:Vector3, margin:float):
-	var c=roads.get_pixelv(Vector2i((Vector2(pos.x,pos.z)+Vector2.ONE*Terrain.HALF_SIZE)*4))
-	if c.r+c.g>0 or pos.length()<10 or terrain.voxels.water_distance(pos.x,pos.z)<1.25: return false
+	if road_distance(pos.x,pos.z)<maxf(0.,margin-1.6) or pos.length()<10 or terrain.voxels.water_distance(pos.x,pos.z)<1.25: return false
 	for p in props.values():
 		if pos.distance_squared_to(p.at)<pow(p.extent.x+margin,2): return false
-	for lane in LANES:
-		for i in range(1,lane.size()):
-			var xz=Vector2(pos.x,pos.z)
-			if Geometry2D.get_closest_point_to_segment(xz,lane[i-1],lane[i]).distance_to(xz)<margin:
-				return false
 	return true
 
 func put(kind:String,at:Vector3,yaw=0.,owner_id=0,uid=-1):
@@ -260,7 +272,11 @@ func put(kind:String,at:Vector3,yaw=0.,owner_id=0,uid=-1):
 	else:
 		collider(body,Vector3.UP*extent.y,extent)
 		if show_visuals:
-			if kind=="stein": ball(art,Vector3.UP*.38,1.05,Color("8f8878")).scale.y=.83
+			if kind=="stein":
+				# The spot decides, so every guest sees the same boulder.
+				var pick=absi(hash(Vector2i(roundi(at.x*4),roundi(at.z*4))))
+				art.add_child(model(ROCKS[pick%3]))
+				art.rotation.y=pick/3%4*PI*.5
 			else: art.add_child(model(kind))
 	p.rotor=art.find_child("Rotor",true,false)
 	if tower>=0 and show_visuals: weather.illuminate(p)
@@ -290,24 +306,26 @@ func _dress_lawn():
 			props[uid]={"kind":"mast","at":pole.position,"extent":Vector3(.06,1.65,.06),
 				"body":pole,"art":bunting,"hp":42,"maxhp":42,"tower":-1,"owner":0}
 			if not show_visuals: continue
-			box(bunting,Vector3(0,1.65,0),Vector3(.09,3.3,.09),Color("926038"))
-			ball(bunting,Vector3(0,3.33,0),.14,HONEY)
-			for j in 6:
-				var f=CylinderMesh.new()
-				f.top_radius=.24
-				f.bottom_radius=.015
-				f.height=.49
-				f.radial_segments=3
-				var height=2.93-.54*sin(j*.39)
-				var px=i*(-.3-j*.56)
-				box(bunting,Vector3(px,height+.23,0),Vector3(.59,.032,.032),Color("97643b")).rotation.z=i*.36*cos(j*.39)
-				shape(bunting,f,Vector3(px,height,0),CHERRY if j%2==0 else CREAM)
+			bunting.add_child(model("mast"))
+			# Each pole carries its half of the garland as far as the bow in the middle.
+			var garland=model("wimpel")
+			bunting.add_child(garland)
+			garland.position.y=3.12
+			bunting.rotation.y=PI if i>0 else 0.
 
 func _skyline():
 	var peaks=model("alpen")
 	add_child(peaks)
 	# The mountain apron in the model starts just inside the original 64 m rim.
 	peaks.scale=Vector3(Terrain.HALF_SIZE/64.,1.,Terrain.HALF_SIZE/64.)
+	var cabin=peaks.get_node("Gondel")
+	var home=cabin.position
+	var top=peaks.get_node("Gegenstation").position
+	var ride=cabin.create_tween().set_loops()
+	for way in [[home,top],[top,home]]:
+		# The rope sags by seven metres in the middle.
+		ride.tween_method(func(t): cabin.position=way[0].lerp(way[1],t)+Vector3.DOWN*7.*sin(PI*t),0.,1.,48.).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		ride.tween_interval(6.)
 	for part in peaks.find_children("*","MeshInstance3D",true,false):
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -317,88 +335,43 @@ func _meadow():
 	var clusters=FastNoiseLite.new()
 	clusters.seed=seed_value
 	clusters.frequency=.13
-	var meshes=[]
-	# Grass, daisy, poppy, cornflower.
-	for kind in 4:
-		var verts=PackedVector3Array()
-		var colors=PackedColorArray()
-		var indices=PackedInt32Array()
-		var heart=Vector3(.06,[0.,.42,.55,.49][kind],0)
-		var green=Color(.13,.33,.041)
-		for i in (13 if kind==0 else 3):
-			var angle=i*2.4
-			var d=Vector3(cos(angle),0,sin(angle))
-			var side=d.cross(Vector3.UP)*(.012+.003*(i%4) if kind==0 else .036)
-			var base=d*(.012*i) if kind==0 else heart*(.24+i*.15)
-			var tip=base+d*(.075+.013*i)+Vector3.UP*(.34-.012*i+.038*cos(i*4.))
-			if kind!=0: tip=base+d*.18+Vector3.UP*.085
-			var mid=base.lerp(tip,.46)-d*.026+Vector3.UP*.038
-			var root_side=side if kind==0 else side*.16
-			var waist=side*.71 if kind==0 else side
-			var n=verts.size()
-			verts.append_array([base-root_side,base+root_side,mid-waist,mid+waist,tip])
-			indices.append_array([n,n+1,n+2,n+2,n+1,n+3,n+2,n+3,n+4])
-			# Vertex alpha carries the individual blade phase.
-			var phase=fmod(i*.618,1.)
-			var shade=Color(green.lightened(.03*(i%4)),phase)
-			var end=Color(Color(.39,.65,.108).lightened(.06*(i%3)),phase)
-			var root_color=Color(green.darkened(.43),phase)
-			colors.append_array([root_color,root_color,shade,shade,end])
-		if kind!=0:
-			for side in [Vector3.RIGHT*.012,Vector3.BACK*.012]:
-				var n=verts.size()
-				verts.append_array([-side,side,heart-side,heart+side])
-				indices.append_array([n,n+1,n+2,n+2,n+1,n+3])
-				colors.append_array([green,green,green,green])
-			var petals=[0,10,5,8][kind]
-			var rim=[0.,.018,.073,.052][kind]
-			var tint=[Color.WHITE,Color("fffff1"),Color("ff3936"),Color("928dff")][kind].srgb_to_linear()
-			var pollen=Color(.067,.016,.028) if kind==2 else Color(1.,.51,.018)
-			var tilt=Basis(Vector3.RIGHT,.32)
-			for i in petals:
-				var angle=i*TAU/petals
-				var d=tilt*Vector3(cos(angle),0,sin(angle))
-				var up=tilt.y
-				var side=d.cross(up)*(.29/petals)
-				var mid=heart+d*.082+up*(rim*.55)
-				var tip=heart+d*.125+up*(rim+.009*sin(i*3.))
-				var n=verts.size()
-				verts.append_array([heart,mid-side,mid+side,tip-side*.54,tip+side*.54])
-				indices.append_array([n,n+1,n+2,n+1,n+3,n+2,n+2,n+3,n+4])
-				colors.append_array([tint.darkened(.68),tint,tint,tint.lightened(.1),tint])
-				n=verts.size()
-				verts.append_array([heart+up*.032,heart+d*.04,heart+d.rotated(up,-TAU/petals)*.04])
-				indices.append_array([n,n+1,n+2])
-				colors.append_array([pollen.lightened(.18),pollen,pollen.darkened(.23)])
-		var arrays=[]
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX]=verts
-		arrays[Mesh.ARRAY_COLOR]=colors
-		arrays[Mesh.ARRAY_INDEX]=indices
-		var mesh=ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-		mesh.surface_set_material(0,wind)
-		meshes.append(mesh)
+	var meshes=Flora.meshes(wind)
 	for z in range(-Terrain.HALF_SIZE,Terrain.HALF_SIZE,16):
 		for x in range(-Terrain.HALF_SIZE,Terrain.HALF_SIZE,16):
 			_seed_patch(Vector2i(x,z),meshes,clusters)
+		building.emit(lerpf(.7,.98,(z+16.+Terrain.HALF_SIZE)/Terrain.SIZE),"Wiese")
 
 func _seed_patch(key,meshes,clusters):
 	var rng=RandomNumberGenerator.new()
 	rng.seed=seed_value+key.x*1000+key.y
-	var batches=[[],[],[],[]]
+	var batches=[]
+	for kind in Flora.COUNT: batches.append([])
+	var corner=Vector2(key)
+	var trunks=[]
+	for p in props.values():
+		if p.kind not in Structure.TREES and p.kind!="stein": continue
+		var root=Vector2(p.at.x,p.at.z)
+		if root.distance_to(root.clamp(corner,corner+Vector2(16,16)))<3.: trunks.append(root)
 	for i in 1152:
 		var x=key.x+rng.randf()*15.99
 		var z=key.y+rng.randf()*15.99
-		var pixel=roads.get_pixelv(Vector2i((Vector2(x,z)+Vector2.ONE*Terrain.HALF_SIZE)*4))
-		if pixel.r+pixel.g>.25 or x*x+z*z<14: continue
+		if road_distance(x,z)<.1: continue
 		var pos=ground(x,z)
 		if pos.y<Water.LEVEL+.25 or absf(pos.y-terrain.height_at(x+.3,z))>.18 or absf(pos.y-terrain.height_at(x,z+.3))>.18: continue
 		var lush=clusters.get_noise_2d(x,z)
-		var kind=0
-		if rng.randf()<.115+.28*lush:
-			var field=clusters.get_noise_2d(x+201,z)+rng.randf_range(-.17,.17)
-			kind=1 if field<-.1 else (2 if field<.12 else 3)
+		var shade=4.
+		for root in trunks: shade=minf(shade,root.distance_to(Vector2(x,z)))
+		var kind=Flora.TUFT
+		if rng.randf()<.115+.28*lush+(.12 if shade<2.6 else 0.):
+			# Drifts of one kind that blend into the next.
+			var field=clusters.get_noise_2d(x*.6+201,z*.6)+rng.randf_range(-.13,.13)
+			if shade<2.6 and rng.randf()<.62: kind=Flora.FERN
+			elif field<-.27: kind=Flora.CLOVER
+			elif field<-.13: kind=Flora.BUTTERCUP
+			elif field<.05: kind=Flora.DAISY
+			elif field<.17: kind=Flora.POPPY
+			elif field<.29: kind=Flora.CORNFLOWER
+			else: kind=Flora.LUPIN
 		var s=rng.randf_range(.66,1.22)+lush*.28
 		var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*s)
 		batches[kind].append(Transform3D(basis,pos-Vector3.UP*.043))
@@ -414,7 +387,7 @@ func _seed_patch(key,meshes,clusters):
 		mm.visible_instance_count=batch.size()
 		for i in batch.size():
 			mm.set_instance_transform(i,batch[i])
-			mm.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),float(kind==0)))
+			mm.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf()))
 		grass[key].append(mm)
 		var patch=MultiMeshInstance3D.new()
 		patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -444,9 +417,14 @@ func _reshape(center:Vector3=Vector3.ZERO,radius:float=INF):
 				mm.visible_instance_count=count
 
 func bridge_at(pos):
-	if not props.has(bridge_id) or absf(pos.x)>9 or absf(pos.z+30)>2.15: return false
-	var x=roundi(pos.x)
-	return absi(x)==9 or bool(bridge_sections & (1<<(x+8)))
+	if not props.has(bridge_id): return false
+	var along=pos.x-Map.BRIDGE.x
+	if absf(along)>Bridge.REACH or absf(pos.z-Map.BRIDGE.z)>2.15: return false
+	var x=roundi(along)
+	return absi(x)==Bridge.REACH or bool(bridge_sections & (1<<(x+Bridge.REACH-1)))
+
+func bridge_landings():
+	return [Map.BRIDGE+Vector3.LEFT*Bridge.REACH,Map.BRIDGE+Vector3.RIGHT*Bridge.REACH]
 
 func rebuild():
 	boxes=PackedVector3Array()

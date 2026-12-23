@@ -172,6 +172,25 @@ func timber():
 	a.raiders.tick()
 	check(a.log_bridges.is_empty() and a.raiders.walkways.is_empty(),"undermine bank to drop logs")
 
+func dead_end():
+	# Both banks are walled off, so the best way leads down beside the deck.
+	# There is no soil left under it to dig away.
+	var start=a.ground(-14,0)
+	for i in 6: a.announce(["earth",start+Vector3(i,-.5+i*.25,0),1.7,false])
+	a.place_logs(start+Vector3(0,.14,-2),start+Vector3(0,.14,2))
+	for z in [-3,3]: a.put("muehle",a.ground(-14,z))
+	a.rebuild()
+	var at=start+Vector3.UP*.14
+	var edge=a.routes.path(at)[-1]
+	var step=a.routes.step(edge)
+	check(edge.y==at.y and step.w==-1 and step.y<at.y-.88 and a.terrain.floor_at(edge.x,edge.y,edge.z)<at.y-1.,"way leads down from the deck")
+	var runner=spawn(Thief.RUNNER,at)
+	for tick in 900:
+		if a.routes_dirty: a.rebuild()
+		walk(runner,1)
+		if runner.at.length()<6.: break
+	check(a.log_bridges.is_empty() and runner.at.length()<6.,"kick in a deck that leads nowhere")
+
 func bombers():
 	var first=a.put("muehle",a.ground(6,5))
 	a.put("gelee",a.ground(6,8))
@@ -257,6 +276,7 @@ func thrown():
 	var doll=node.puppet
 	check(doll and doll.get_child_count()==7 and not node.visible,"torso, three limbs and joints")
 	check(doll.gear.visible,"hat follows the airborne torso")
+	check(node.mimic.slots.jaw[0]!=node.head and doll.is_ancestor_of(node.mimic.slots.jaw[0]),"puppet takes over the face")
 	a._hit(runner.uid,runner.hp*.5,Vector3.ZERO)
 	check(runner.lost and not node.gear.visible and not doll.gear.visible,"hit knocks hat off")
 	var from=doll.torso.position
@@ -266,6 +286,7 @@ func thrown():
 		node.animate(runner,DT,false)
 		if frame==16: check(doll.torso.position.y>from.y+.35,"puppet flies")
 	check(runner.flight==Vector3.ZERO and runner.at.x>start.x+3. and node.visible,"host lands runner")
+	check(node.mimic.slots.jaw[0]==node.head,"face returns to the model")
 	walk(runner,30)
 	node.animate(runner,.1,false)
 	a.raiders.tick()
@@ -293,6 +314,7 @@ func run():
 	lip()
 	rebound()
 	timber()
+	dead_end()
 	bombers()
 	await thrown()
 	specialists()

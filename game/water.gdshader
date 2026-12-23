@@ -1,39 +1,77 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, diffuse_burley, specular_schlick_ggx;
+#include "res://terrain/land.gdshaderinc"
 
 uniform float map_size;
+uniform float rain = 0.;
+uniform vec2 cascade;
 uniform sampler2D water_mask : filter_linear, repeat_disable;
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
 
 varying vec2 p;
+
+float waves(vec2 q) {
+	return noise_at(q*vec2(1.1, 1.7) + vec2(TIME*.22, TIME*.31))
+		+ .55*noise_at(q*vec2(2.7, 3.6) + vec2(-TIME*.36, TIME*.41))
+		+ .25*noise_at(q*7.3 + vec2(TIME*.8, -TIME*.6));
+}
 
 void vertex() {
 	p = VERTEX.xz;
 }
 
 void fragment() {
-	vec2 uv = p / map_size + 0.5;
 	// Continue the surface half a cell into the bank to meet the rounded ground mesh.
-	float wet = texture(water_mask, uv).r;
-	if (wet < 0.01) { discard; }
-	vec2 flow = p + vec2(TIME * (0.32 + smoothstep(35.0, 49.0, p.x) * 0.54), 0.0);
-	float a = sin(flow.x * 2.7 + 1.6 * sin(flow.y * 1.8)) + sin(p.y * 4.0 - TIME * 1.3);
-	float b = sin(flow.x * 5.2 + p.y * 4.8 + a) + cos(p.y * 2.8 + TIME * 0.94);
-	float highlight = smoothstep(1.48, 1.8, a) * smoothstep(0.1, 1.5, b);
-	vec3 normal = normalize(vec3(a * 0.059, 1.0, b * 0.05));
-	NORMAL = mat3(VIEW_MATRIX) * (FRONT_FACING ? normal : -normal);
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	if (texture(water_mask, p/map_size + .5).r < .01) { discard; }
+	// The brook hurries west and calms down in the lake.
+	float brook = smoothstep(37., 49., p.x);
+	vec2 q = p + vec2(TIME*(.10 + brook*.9), 0.);
+	q.x *= 1. - .45*brook;
+	float fade = 1. - smoothstep(.02, .22, fwidth(p.x) + fwidth(p.y));
+	float w = waves(q);
+	vec2 tilt = vec2(waves(q + vec2(.12, 0.)) - w, waves(q + vec2(0., .12)) - w);
+	float near_fall = 1. - smoothstep(1.2, 6., distance(p, cascade));
+	if (rain > .01) {
+		vec2 cell = floor(p*2.2);
+		float phase = fract(hash21(cell) + TIME*2.1);
+		vec2 hit = vec2(hash21(cell + 1.), hash21(cell + 3.))*.5 + .25;
+		vec2 away = fract(p*2.2) - hit;
+		float ring = 1. - smoothstep(0., .05, abs(length(away) - phase*.3));
+		tilt += normalize(away + .001)*ring*(1. - phase)*rain*.3*fade;
+	}
+	vec3 normal = normalize(vec3(-tilt.x*(.55 + .5*near_fall)*(.25 + .75*fade), 1., -tilt.y*(.55 + .5*near_fall)*(.25 + .75*fade)));
+	NORMAL = mat3(VIEW_MATRIX)*(FRONT_FACING ? normal : -normal);
+
 	float raw = texture(depth_map, SCREEN_UV).r;
-	vec4 floor_pos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
-	float depth = max(0.0, VERTEX.z - floor_pos.z / floor_pos.w);
-	float froth = (1.0 - smoothstep(0.065, 0.22, depth)) * smoothstep(-1.3, 0.5, b);
-	vec3 shallow = vec3(0.044, 0.51, 0.45);
-	vec3 deep = vec3(0.008, 0.155, 0.25);
-	vec3 water = mix(shallow, deep, smoothstep(0.45, 6.4, depth));
-	float sparkle = 0.62*highlight + 0.68*froth;
-	ALBEDO = mix(water, vec3(0.50, 0.86, 0.97), 0.64*fresnel);
-	EMISSION = vec3(0.8, 1.0, 1.0) * sparkle;
-	ROUGHNESS = 0.22;
-	SPECULAR = 0.42;
-	ALPHA = FRONT_FACING ? clamp(0.23 + 0.42*fresnel + 0.51*smoothstep(0.0, 5.0, depth) + sparkle, 0.12, 0.94) : 0.3;
+	vec4 floor_pos = INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2. - 1., raw, 1.);
+	floor_pos.xyz /= floor_pos.w;
+	float along = max(0., VERTEX.z - floor_pos.z);
+	// How deep the bed lies below this point, whatever the angle of view.
+	float below = max(0., dot(VERTEX - floor_pos.xyz, (VIEW_MATRIX*vec4(0., 1., 0., 0.)).xyz));
+
+	vec3 water = mix(vec3(.10,.50,.42), vec3(.012,.215,.265), smoothstep(.15, 2.2, below));
+	water = mix(water, vec3(.006,.085,.165), smoothstep(1.8, 5.2, below));
+	// A bright seam along the bank and a second one that breathes in and out.
+	float lace = noise_at(q*4.6 + 3.)*.6 + noise_at(q*9.7)*.4;
+	float seam = 1. - smoothstep(.04, .13, below + .10*(lace - .5));
+	float beat = .30 + .10*sin(TIME*.8 + noise_at(p*.7)*7.);
+	float second = (1. - smoothstep(.018, .05, abs(below - beat)))*smoothstep(.42, .58, lace);
+	float froth = near_fall*smoothstep(.62 - .42*near_fall, .82 - .42*near_fall, noise_at(q*2.6 + vec2(TIME*.7, 0.))*.6 + lace*.4);
+	float rapids = brook*smoothstep(.70, .80, noise_at(q*vec2(1.3, 4.6)));
+	float foam = clamp(seam + .7*second + froth + .55*rapids*fade, 0., 1.);
+
+	float fresnel = pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 4.);
+	// Little stars where a crest catches the sun.
+	vec2 spark = p*5.3;
+	vec2 cell = floor(spark);
+	float flash = pow(max(0., sin(TIME*(1.2 + 2.*hash21(cell)) + 40.*hash21(cell + 5.))), 24.);
+	vec2 star = abs(fract(spark) - .5);
+	float glint = flash*step(.80, hash21(cell + 9.))*max(0., 1. - 7.*(star.x*star.y*22. + .28*(star.x + star.y)));
+
+	ALBEDO = mix(water, vec3(.90,.96,.95), foam)*cloud_light(p, TIME);
+	EMISSION = vec3(1.5, 1.4, 1.15)*glint*fade*cloud_shade;
+	ROUGHNESS = mix(.07, .8, foam);
+	SPECULAR = mix(.62, .1, foam);
+	float body = .30 + .62*smoothstep(.0, 2.6, below) + .3*fresnel;
+	ALPHA = FRONT_FACING ? clamp(max(body, foam*.95) + glint, 0., .96)*smoothstep(0., .03, along) : .32;
 }

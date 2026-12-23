@@ -15,13 +15,16 @@ func _piece(thief,part:MeshInstance3D,velocity:Vector3,spin:Vector3):
 	body.linear_velocity=velocity
 	body.angular_velocity=spin
 	var frame=global_transform.affine_inverse()*part.global_transform
-	var center=part.get_aabb().get_center()
+	var bounds=part.get_aabb()
+	if part==thief.body and thief.head: bounds=bounds.merge(thief.head.transform*thief.head.get_aabb())
+	var center=bounds.get_center()
 	body.transform=Transform3D(frame.basis.orthonormalized(),frame*center)
 	var mesh=MeshInstance3D.new()
 	mesh.mesh=part.mesh
 	mesh.scale=frame.basis.get_scale()
 	mesh.position=-center*mesh.scale
 	body.add_child(mesh)
+	thief.mimic.hand_over(part,mesh)
 	# Keep the boots, hat and any cargo on their original pivots. The
 	# articulated parts get separate colliders and must not be copied here.
 	for item in part.get_children():
@@ -29,10 +32,12 @@ func _piece(thief,part:MeshInstance3D,velocity:Vector3,spin:Vector3):
 		if item in [thief.left,thief.right,thief.arm]: continue
 		var accessory=item.duplicate()
 		mesh.add_child(accessory)
+		thief.mimic.hand_over(item,accessory)
 		if item==thief.gear: gear=accessory
+		elif thief.gear and item.is_ancestor_of(thief.gear): gear=accessory.get_node(item.get_path_to(thief.gear))
 	var hit=CollisionShape3D.new()
 	hit.shape=BoxShape3D.new()
-	hit.shape.size=(part.get_aabb().size*mesh.scale*.77).max(Vector3.ONE*.065)
+	hit.shape.size=(bounds.size*mesh.scale*.77).max(Vector3.ONE*.065)
 	body.add_child(hit)
 	add_child(body)
 	return body

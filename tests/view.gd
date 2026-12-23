@@ -65,18 +65,18 @@ func run():
 	game.set_physics_process(false)
 	game.ui.timer=0.
 	game.ui.status.hide()
-	viewpoint(Vector3(21,8.2,46),Vector3(36,.4,29))
+	viewpoint(Vector3(-24,8.2,50),Vector3(2,.4,74))
 	await capture("see")
-	viewpoint(Vector3(36,1.8,36),Vector3(47,2.,27))
+	viewpoint(Vector3(70,1.8,27),Vector3(84,2.,12))
 	await capture("muehlbach")
-	viewpoint(Vector3(102,1.85,34),Vector3(112,3,32))
+	viewpoint(Vector3(102,1.85,17),Vector3(112,3,15))
 	await capture("quelle")
-	viewpoint(Vector3(19,-3.15,32),Vector3(28,-3.45,34))
+	viewpoint(Vector3(-7,-3.15,72),Vector3(2,-3.45,74))
 	await capture("tauchen")
 	if not game.camera.submerged:
 		quit(1)
 		return
-	viewpoint(Vector3(-16,11,-4),Vector3(-36,3.2,-8))
+	viewpoint(Vector3(-12,11,4),Vector3(-34,3.2,-8))
 	await capture("dorf")
 	await key(KEY_ESCAPE)
 	if not game.paused:

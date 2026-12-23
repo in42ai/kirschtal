@@ -72,12 +72,10 @@ func place(uid,foot,h):
 	var art=Node3D.new()
 	body.add_child(art)
 	if arena.show_visuals:
-		arena.box(art,Vector3.UP*extent.y,extent*2.,Color("b87841"))
-		arena.box(art,Vector3.UP*(h-.11),Vector3(1.48,.23,.42),Color("7d462d"))
-		for side in [-1,1]:
-			arena.box(art,Vector3(.33*side,h-.46,0),Vector3(.15,.83,.21),Color("995428")).rotation.z=-side*.83
-		for y in [.18,h-.32]:
-			arena.box(art,Vector3.UP*y,Vector3(.35,.15,.35),Color("47414b"))
+		var post=arena.model("stuetze")
+		art.add_child(post)
+		post.get_node("Stamm").scale.y=h-.1
+		post.get_node("Kopf").position.y=h
 	arena.props[uid]={"kind":"stuetze","at":foot,"extent":extent,"body":body,"art":art,
 		"hp":80,"maxhp":80,"tower":-1,"owner":0}
 	arena.next_uid=maxi(arena.next_uid,uid+1)

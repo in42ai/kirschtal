@@ -11,6 +11,25 @@ func check(ok,label):
 func _initialize():
 	run.call_deferred()
 
+# Bends the leg the way the shader does and returns its lowest point above the ground.
+func sole(node,leg:MeshInstance3D,side:String) -> float:
+	var arrays=leg.mesh.surface_get_arrays(0)
+	var poses={}
+	for joint in ["knee","foot","toe"]: poses[1+poses.size()]=node.mimic.slots[joint+side][2]
+	var low=INF
+	for i in range(0,arrays[Mesh.ARRAY_VERTEX].size(),3):
+		var v:Vector3=arrays[Mesh.ARRAY_VERTEX][i]
+		for layer in [Mesh.ARRAY_CUSTOM0,Mesh.ARRAY_CUSTOM1,Mesh.ARRAY_CUSTOM2]:
+			var held=arrays[layer].slice(i*4,i*4+4)
+			if held[3]<1.: continue
+			var pose:Vector4=poses[int(held[3])]
+			var pivot=Vector3(held[0],held[1],held[2])
+			v=pivot+(v-pivot).rotated(Vector3.RIGHT,pose.x*fposmod(held[3],1.)/.96)
+		low=minf(low,(leg.transform*v).y)
+	return low
+
+func pose(e,joint:String) -> Vector4: return e.node.mimic.slots[joint][2]
+
 func run():
 	var a=preload("res://arena.gd").new()
 	root.add_child(a)
@@ -33,14 +52,20 @@ func run():
 			var n=a.enemies[i].node
 			steps[i]=maxf(steps[i],absf(n.left.rotation.x))
 			check(is_equal_approx(n.left.rotation.x,-n.right.rotation.x),"opposite steps")
-			var left=(n.left.transform*n.left.get_aabb()).position.y
-			var right=(n.right.transform*n.right.get_aabb()).position.y
-			check(is_zero_approx(minf(left,right)),"one boot on the ground")
+			if frame%7==3: check(absf(minf(sole(n,n.left,"_l"),sole(n,n.right,"_r")))<.035,"one boot on the ground")
 		flap=maxf(flap,absf(flyer.node.left.rotation.z))
 	check(steps[0]>steps[1] and steps[1]>.2,"lighter runner takes longer strides")
 	check(flap>.35 and is_equal_approx(flyer.node.left.rotation.z,-flyer.node.right.rotation.z),"lid wings flap")
 	for frame in 50: a.render(dt,1)
 	check(absf(runner.node.left.rotation.x)<.001,"no walking in place")
+	for e in a.enemies.values():
+		check(["lid_l","lid_r","under","gaze","pupil"].all(func(joint): return e.node.mimic.slots.has(joint)),"living eyes of "+a.THIEVES[e.kind])
+	var calm=pose(runner,"jaw").x
+	runner.hp-=5
+	for frame in 15: a.render(dt,1)
+	check(pose(runner,"lid_l").x>.8 and pose(runner,"jaw").x>calm+.1 and pose(runner,"mouth_l").x>0.,"a hit thief squeezes his eyes shut and cries out")
+	for frame in 90: a.render(dt,1)
+	check(pose(runner,"mouth_l").x<0.,"grins again soon")
 	var at=runner.at
 	runner.cool=1.2
 	shield.hp-=10

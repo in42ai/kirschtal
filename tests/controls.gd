@@ -80,23 +80,27 @@ func check_sound():
 		return
 	check(game.music.bus=="Music" and game.music.playing,"music routed to Music")
 	var original=[]
-	for bus in [music,effects]:
+	for channel in game.SOUND_BUSES:
+		var bus=AudioServer.get_bus_index(channel)
 		original.append([roundi(100*AudioServer.get_bus_volume_linear(bus)),AudioServer.is_bus_mute(bus)])
 	choose("Sound")
 	await process_frame
 	await process_frame
 	var sliders=game.ui.stack.find_children("*","HSlider",true,false)
-	check(sliders.size()==2,"two volume controls")
-	if sliders.size()!=2: return
+	check(sliders.size()==4,"a volume control for every bus")
+	if sliders.size()!=4: return
 	click(center(sliders[0]))
 	check(is_equal_approx(AudioServer.get_bus_volume_linear(music),.5),"change music during playback")
-	sliders[1].value=73
+	sliders[3].value=73
 	choose("Stumm")
 	check(AudioServer.is_bus_mute(music) and not AudioServer.is_bus_mute(effects),"mute just music")
 	check(is_equal_approx(AudioServer.get_bus_volume_linear(effects),.73),"independent effect volume")
 	game._effect("glocke")
 	var bell=game.get_child(-1)
 	check(bell is AudioStreamPlayer and bell.bus=="Effects" and bell.playing,"bell routed to effects")
+	game._effect("treffer")
+	check(game.get_child(-1).bus=="Hits","hits have their own volume")
+	check(game.mine.weather.shower.bus=="Weather" and game.mine.weather.thunder.bus=="Weather","rain has its own volume")
 	for track in ["welle","finale","wiese"]:
 		game._track(track)
 		check(AudioServer.is_bus_mute(music) and game.music.bus=="Music","quiet track change "+track)
@@ -112,17 +116,17 @@ func check_sound():
 	await process_frame
 	await process_frame
 	var options=ConfigFile.new()
-	check(options.load(game.OPTIONS)==OK and options.get_value("sound","Music_muted",false) and options.get_value("sound","Effects")==73,"language change preserves sound settings")
+	check(options.load(game.OPTIONS)==OK and options.get_value("sound","Music_muted",false) and options.get_value("sound","Effects_level")==73,"language change preserves sound settings")
 	choose("Sound")
 	await process_frame
 	await process_frame
 	choose("Einschalten")
 	check(not AudioServer.is_bus_mute(music) and is_equal_approx(AudioServer.get_bus_volume_linear(music),.5),"restore previous music volume")
 	sliders=game.ui.stack.find_children("*","HSlider",true,false)
-	sliders[1].value=0
+	sliders[3].value=0
 	check(AudioServer.is_bus_mute(effects) and not AudioServer.is_bus_mute(music),"zero silences only effects")
 	await snapshot("sound-de")
-	for i in 2:
+	for i in 4:
 		sliders[i].value=original[i][0]
 		if original[i][1]: sliders[i].value=0
 	choose("Zurück")
@@ -283,6 +287,8 @@ func run():
 	var dir=game.camera
 	var middle=root.get_visible_rect().size*.5
 	check(dir.slot==0 and dir.player.slot==0,"pistol at start")
+	check(game.ui.wave_banner.visible and game.ui.wave_title.text==tr("Neu: %s")%tr("Kernmühle"),"introduce the first tower")
+	await snapshot("neuling")
 	key(KEY_ESCAPE)
 	await process_frame
 	await process_frame
@@ -326,6 +332,16 @@ func run():
 	for old in [KEY_0,KEY_8,KEY_9]:
 		key(old)
 		check(dir.slot==1,"unused key leaves shovel selected")
+	key(KEY_1)
+	for i in [3,4,5]:
+		key(KEY_1+i)
+		check(dir.slot==0 and game.ui.status.text.contains(tr("Ab Welle %d")%[2,4,3][i-3]),"tower on %d comes later"%(i+1))
+	key(KEY_3)
+	click(middle,MOUSE_BUTTON_WHEEL_DOWN)
+	check(dir.slot==7,"wheel skips the closed towers")
+	click(middle,MOUSE_BUTTON_WHEEL_UP)
+	check(dir.slot==3,"wheel skips them backwards")
+	dir.known=4 # The checks up to the first wave need every tower.
 	var slots=[0,1,3,4,6,5,7]
 	for i in slots.size():
 		key(KEY_1+i,true)
@@ -386,6 +402,13 @@ func run():
 	check(not dir.cursor.visible and dir.aim==null,"no dig preview under UI")
 	check(ui.help.text.contains(tr("Schneebesen")) and ui.help.text.contains(tr("  ·  %d Marken")%45) and ui.help.text.contains("25"),"hover names tool, price and shortfall")
 	await snapshot("werkzeuge")
+	dir.known=0
+	game.ui.update(0.)
+	check(ui.tools.map(func(b): return b.disabled)==[false,false,false,true,true,true,false],"closed towers in the toolbar")
+	check(ui.help.text.contains(tr("Ab Welle %d")%3) and not ui.help.text.contains(tr("  ·  %d Marken")%45),"hover names the wave")
+	click(center(ui.tools[5]))
+	check(dir.slot==1,"no click on a closed tower")
+	await snapshot("neuling-werkzeuge")
 	click(center(ui.launch))
 	await physics_frame
 	await physics_frame
@@ -405,12 +428,14 @@ func run():
 	game._physics_process(1./60)
 	check(not game.building and a.wave==2,"no waiting between waves")
 	check(ui.wave_count.text==tr("%d Gegner")%30,"announce automatic wave")
+	check(ui.status.text.contains(tr("Neu: %s")%tr("Geleekocher")) and dir.opens(4)==0,"introduce a tower without a build phase")
 	await process_frame
 	click(center(ui.automatic))
 	check(not game.auto_wave,"auto off via HUD")
 	await battle(2)
 	game._physics_process(1./60)
 	check(game.building and not p.ready,"manual build pause returns")
+	check(ui.wave_banner.visible and ui.wave_title.text==tr("Neu: %s")%tr("Schneebesen") and dir.opens(5)==0 and dir.opens(6)==4,"introduce the broom before the first glider")
 	await process_frame
 	click(center(ui.tools[1]))
 	point(dir.unproject_position(a.ground(10,-8)))
@@ -452,7 +477,9 @@ func run():
 	key(KEY_B)
 	check(a.caves.braces.size()==1 and a.caves.pending.is_empty(),"B supports the targeted ceiling before collapse")
 	key(KEY_1)
-	var house=dir.unproject_position(a.to_global(a.ground(-23,1)+Vector3(1.9,6.3,-1.65)))
+	var stall=a.props.values().filter(func(prop): return prop.kind=="markt")[0]
+	var awning=stall.parts.keys().filter(func(part): return part[0]=="D")[0]
+	var house=dir.unproject_position(a.to_global(stall.body.transform*stall.parts[awning].form.bounds.get_center()))
 	check(root.get_visible_rect().has_point(house),"visible roof target")
 	point(house)
 	dir.update(0.)

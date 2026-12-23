@@ -1,6 +1,8 @@
 extends Node3D
 ## Native terrain uses local coordinates. Each pitch owns its own field and material.
 
+const Map = preload("res://map.gd")
+
 signal changed(center: Vector3, radius: float)
 signal detached(pieces: Array)
 signal restored
@@ -19,15 +21,17 @@ var _initial_hashes: PackedInt64Array
 
 
 func setup(seed_value: int) -> void:
-	voxels.setup(seed_value)
+	voxels.setup(seed_value, Map.SOIL)
 	_initial_hashes = voxels.section_hashes()
 	_material.shader = preload("res://terrain/meadow.gdshader")
 	_material.set_shader_parameter("map_size", SIZE)
+	_material.set_shader_parameter("paint", preload("res://terrain/ground.png"))
 	_pending.clear()
 	_batch_depth = 0
 	_publish()
 
 
+## Distance to the edge of cart tracks, paving and footpaths, one channel each.
 func set_paths(texture: Texture2D) -> void:
 	_material.set_shader_parameter("paths", texture)
 

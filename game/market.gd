@@ -5,6 +5,7 @@ const Avatar=preload("res://avatar.gd")
 const GUN_HINTS=["Schnelles Dauerfeuer","Sieben Kerne pro Schuss","Durchschlägt bis zu drei Diebe","Bremst getroffene Diebe"]
 var ui
 var hero
+var figure
 var player
 var coins
 var actions=[]
@@ -80,17 +81,8 @@ func _preview(stage):
 	hero=Avatar.create(ui.main.mine,0,player.index,"")
 	viewport.add_child(hero)
 	hero.get_node("Name").hide()
-	var podium=Node3D.new()
-	viewport.add_child(podium)
-	var stage_mesh=CylinderMesh.new()
-	stage_mesh.top_radius=.81
-	stage_mesh.bottom_radius=.89
-	stage_mesh.height=.1
-	ui.main.mine.shape(podium,stage_mesh,Vector3(0,-.05,0),ui.LEAF)
-	var ring=TorusMesh.new()
-	ring.inner_radius=.773
-	ring.outer_radius=.806
-	ui.main.mine.shape(podium,ring,Vector3.ZERO,ui.YELLOW)
+	viewport.add_child(ui.main.mine.model("podest"))
+	figure={"art":hero,"body":hero,"index":player.index,"slot":0,"shooting":false,"down":0.}
 
 func _try_on(item):
 	hover=item
@@ -104,13 +96,12 @@ func refresh(dt):
 	time+=dt
 	var turn=.94+.2*sin(time*1.35) if hover>=4 else -.12+.41*sin(time*1.35)
 	hero.rotation.y=lerp_angle(hero.rotation.y,turn,minf(1.,dt*10.))
-	hero.get_node("Oberkoerper").position.y=Avatar.WAIST+.012*sin(time*3.)
 	var worn=player.worn
 	if hover>=0: worn[Fair.category(hover)]=hover+1
 	if fitted!=worn:
 		fitted=worn
 		Avatar.dress(hero,worn,player.index)
-		Avatar._pose(hero.get_node("Oberkoerper/Werkzeug"),0.,0,false,0.,0.)
+	Avatar.animate(figure,dt,time)
 	coins.text=tr("%d Marken")%player.gold
 	for i in actions.size():
 		var own=bool(player.owned & (1<<i))

@@ -50,7 +50,7 @@ func run():
 	await rain()
 	game.leave()
 	await process_frame
-	if game.has_display: check(is_equal_approx(game.get_node("Sonne").light_energy,1.22),"menu daylight")
+	if game.has_display: check(is_equal_approx(game.get_node("Sonne").light_energy,game.Weather.DAYLIGHT),"menu daylight")
 	game.queue_free()
 	await process_frame
 	await create_timer(.14).timeout
@@ -67,9 +67,9 @@ func dams():
 			var target=a.beavers.animals[0].position+Vector3.UP*.43
 			await capture("beaver",target+Vector3(1.8,.73,-1.7),target)
 	check(a.dirt_revision==8,"two sets of four mud banks")
-	check(lake.water_mask().count(255)<water and lake.in_water(26,33),"river narrows without draining the lake")
+	check(lake.water_mask().count(255)<water and lake.in_water(0,73),"river narrows without draining the lake")
 	check(guest.terrain.checksum()==a.terrain.checksum(),"dam terrain replicated")
-	await capture("dam",Vector3(41,4,31),Vector3(44,-.7,35))
+	await capture("dam",Vector3(73,4,16.7),Vector3(76,-.7,20.7))
 	var at=a.beavers.site(0,3)
 	check(not lake.in_water(at.x,at.z),"beaver dam displaces water")
 	a.announce(["earth",at,1.25,false])
@@ -119,14 +119,17 @@ func rain():
 	var liquid=a.pools if eye else preload("res://blood.gd").new(a)
 	var puff=Node3D.new()
 	a.add_child(puff)
-	puff.position=a.ground(-46,-12.69)+Vector3.UP*1.3
+	var house=a.props.values().filter(func(p): return p.kind=="haus")[0]
+	var out=house.body.basis.z
+	var front=house.at+out*(house.extent.z+.46)
+	puff.position=a.ground(front.x,front.z)+Vector3.UP*1.3
 	var rng=RandomNumberGenerator.new()
 	rng.seed=1234
 	liquid.drops.burst(puff,a.terrain.voxels,1.,rng)
 	check(not liquid.drops.drips.is_empty(),"droplets stick to a house wall")
 	for i in 9: liquid.tick(liquid.STEP)
 	puff.hide()
-	await capture("wall",puff.position+Vector3(.4,.36,1.5),puff.position)
+	await capture("wall",puff.position+out*1.5+Vector3(.2,.36,.2),puff.position)
 	for i in 51: liquid.tick(liquid.STEP)
 	var mass=0.
 	for value in liquid.depth.values(): mass+=value

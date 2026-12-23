@@ -82,7 +82,7 @@ func _floor(p:Vector2i,near_y:float)->float:
 	var x=p.x*.25+.125-Terrain.HALF_SIZE
 	var z=p.y*.25+.125-Terrain.HALF_SIZE
 	var h=arena.terrain.floor_at(x,near_y+.7,z)
-	if h< -10.: return INF
+	if h==-INF: return INF
 	if h<arena.Water.LEVEL and arena.terrain.voxels.in_water(x,z): h=arena.Water.LEVEL
 	bed[p]=h
 	image.set_pixelv(p,Color(0,h,0))

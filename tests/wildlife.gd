@@ -11,6 +11,46 @@ func check(ok,label):
 func _initialize():
 	run.call_deferred()
 
+# The host poses animals without a model, so its pivots have to agree with the art.
+func _joints(a):
+	for kind in a.wildlife.Gait.JOINTS:
+		var art=a.model(kind)
+		var joints=a.wildlife.Gait.JOINTS[kind]
+		for part in joints:
+			check(art.get_node(part).position.distance_to(joints[part])<.001,kind+" pivot of "+part)
+		art.free()
+
+# Shoot at the head one sees in the grass, far below the place where it is carried.
+func _graze(a,p):
+	var w=a.wildlife
+	var id=w.kinds.rfind("reh")
+	var rig=w.rigs[id]
+	var at=w.paths[id].origin
+	var path={"origin":at,"goal":at,"yaw":0.,"heading":0.,"start":a.age+3.2,"end":a.age+4.2}
+	w.follow(id,path)
+	while rig.chance(2.)>=.5: path.start+=.001
+	a.age+=1.5
+	w.tick()
+	var art=null
+	if not rig.model:
+		art=a.model("reh")
+		rig.wear(art)
+	rig.apply()
+	var skull=rig.head.transform*rig.head.get_aabb().get_center()
+	check(skull.y<.8,"deer grazes")
+	# The animal stands on a slope. Its body sphere tells how far it is tilted.
+	var foot=a.ground(at.x,at.y)
+	var stand=w.positions[id]-foot
+	var center=w.SPECIES.reh.body
+	var seen=foot+skull.rotated(Vector3.RIGHT,atan2(stand.z,stand.y)-atan2(center.z,center.y))
+	check(seen.distance_to(w.heads[id])<.2,"head sphere follows the grazing head")
+	var eye=seen+Vector3(1.4,.4,0)
+	a._place_player(p,eye-a.fruit.EYE)
+	p.slot=0
+	a.fruit._seed(1,p,eye.direction_to(seen))
+	check(not w.positions.has(id),"grazing deer hit at its lowered head")
+	if art: art.free()
+
 func run():
 	var a=Arena.new()
 	root.add_child(a)
@@ -34,6 +74,8 @@ func run():
 			if fish: check(at.y<a.Water.LEVEL and at.y>a.terrain.height_at(at.x,at.z),"fish depth")
 			if start.has(id) and at.distance_to(start[id])>1.: moved[w.kinds[id]]=true
 	check(moved.size()==5 and a.random.state==stream,"independent wandering for all species")
+	_joints(a)
+	_graze(a,p)
 	a.blood=true
 	var burst=a.birds.burst
 	for kind in w.SPECIES:
@@ -70,9 +112,9 @@ func run():
 	check(not w.positions.has(0) and not burst.remains,"egg hit with blood disabled")
 	var fish=w.kinds.find("fisch")
 	check(w.positions.has(fish),"fish back before dam")
-	a.terrain.edit(Vector3(63,-1,31),6.,true)
+	a.terrain.edit(Vector3(75,-1,19),6.,true)
 	w.tick()
-	check(not w.positions.has(fish) and not a.terrain.voxels.in_water(26,33),"dry lake hides fish")
+	check(not w.positions.has(fish) and not a.terrain.voxels.in_water(0,73),"dry lake hides fish")
 	var rim=a.ground(104.,104.)
 	a._place_player(p,rim)
 	check(a.can_build(1,1,rim)=="","digging in the outer meadow")

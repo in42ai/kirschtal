@@ -4,7 +4,7 @@ extends RefCounted
 
 const WorldState = preload("res://net/world_state.gd")
 const PATH := "user://spielstand.sav"
-const FORMAT := 0x3153544b # KTS1
+const FORMAT := 0x3353544b # KTS3
 const HEADER_BYTES := 12
 const MAX_BYTES := 64 * 1024 * 1024
 const VIEW := ["yaw", "pitch", "distance", "focus", "overhead"]

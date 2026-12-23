@@ -99,13 +99,13 @@ func run():
 	await frames()
 	click(center(menu.repair))
 	await frames()
-	check(tower.hp==tower.maxhp and p.gold==15,"Repair")
+	check(tower.hp==tower.maxhp and p.gold==17,"Repair at half price while the barn stands")
 	p.gold+=80
 	await frames()
 	for i in 2:
 		click(center(menu.choices[0]))
 		await frames()
-	check(tower.level==5 and menu.choices.is_empty() and p.gold==15,"Maximum level")
+	check(tower.level==5 and menu.choices.is_empty() and p.gold==17,"Maximum level")
 	await capture("gold")
 	key(KEY_ESCAPE)
 	check(not game.paused and not ui.workshop and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"Esc returns to map")
@@ -113,7 +113,7 @@ func run():
 	await frames()
 	click(center(ui.workshop.sell))
 	await frames()
-	check(not ui.workshop and not a.props.has(uid) and p.gold==135,"Sell closes menu and credits all levels")
+	check(not ui.workshop and not a.props.has(uid) and p.gold==137,"Sell closes menu and credits all levels")
 	key(KEY_2)
 	var brush=dir.unproject_position(a.to_global(a.ground(7,-3)))
 	var old=a.dirt_revision

@@ -39,10 +39,11 @@ func run():
 	var tree=-1
 	for uid in arena.props:
 		var p=arena.props[uid]
-		if p.kind=="haus" and p.at.x==-46: house=uid
-		if p.kind=="kirsche" and p.at.x==-12: tree=uid
+		if p.kind=="haus" and house<0: house=uid
+		if p.kind=="kirsche" and tree<0: tree=uid
 	var base=arena.props[house].at
-	view(base+Vector3(-6,8.4,11.3),base+Vector3(0,3.55,.65),54.)
+	var turn=arena.props[house].body.basis
+	view(base+turn*Vector3(-6,8.4,11.3),base+turn*Vector3(0,3.55,.65),54.)
 	await capture("haus",66)
 	strike(house,"W_S_0_1",100)
 	await capture("wand",54)
@@ -72,15 +73,15 @@ func run():
 	await capture("kippen",45)
 	await capture("stamm",115)
 	var bridge=arena.bridge_id
-	view(Vector3(4.,10.4,-16),Vector3(0,6.6,-30),48.)
+	view(Vector3(1.,13.,-46),Vector3(-6,6.,-68),52.)
 	await capture("bruecke",66)
-	arena._damage(bridge,120,Vector3(3,9,-30))
+	arena._damage(bridge,120,Vector3(-3,9,-68))
 	await capture("segment",78)
-	if not arena.props.has(bridge) or arena.bridge_at(Vector3(3,9,-30)):
+	if not arena.props.has(bridge) or arena.bridge_at(Vector3(-3,9,-68)):
 		printerr("Teilbruch der Brücke fehlgeschlagen")
 		quit(1)
 		return
-	arena._damage(bridge,120,Vector3(0,9,-30))
+	arena._damage(bridge,120,Vector3(-6,9,-68))
 	await capture("bogen",44)
 	await capture("furt",150)
 	arena.announce(["earth",Vector3(9,-4,0),3.35,false])

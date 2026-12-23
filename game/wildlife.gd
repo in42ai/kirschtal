@@ -5,10 +5,14 @@ extends RefCounted
 const Woodland=preload("res://woodland.gd")
 const River=preload("res://river.gd")
 const GoldHare=preload("res://gold_hare.gd")
+const Gait=preload("res://gait.gd")
 const GOLD_BONUS=25
-const GOLD_MEADOWS=[Vector2(-11,-5),Vector2(9,-9),Vector2(-8,-13),Vector2(16,3),Vector2(-13,10)]
+# On the lawns between the paving and the houses, in view of the bowl.
+const GOLD_MEADOWS=[Vector2(-29,-4),Vector2(29,-6),Vector2(-8,-29),Vector2(12,27),Vector2(-10,27)]
 const RESPAWN=20.
 const EASE=.09
+# Beyond this many metres nobody can tell whether a leg moves.
+const SIGHT=95.
 # Body and head spheres in model space (+Z forward), stride in metres.
 const SPECIES={
 	"hase":{"stride":1.18,"speed":1.8,"body":Vector4(0,.41,-.09,.43),"head":Vector4(0,.62,.27,.31)},
@@ -18,15 +22,15 @@ const SPECIES={
 	"fisch":{"stride":.58,"speed":1.15,"body":Vector4(0,0,.09,.3),"head":Vector4(0,0,-.24,.19)}
 }
 const HABITATS={
-	"hase":[Vector2(-9,11),Vector2(12,-5),Vector2(-31,20),Vector2(28,16),Vector2(-47,-31),Vector2(60,-55),Vector2(8,68),
-		Vector2(-88,6),Vector2(88,-40),Vector2(40,84),Vector2(-60,-93),Vector2(-52,92)],
-	"reh":[Vector2(-16,18),Vector2(-36,38),Vector2(46,8),Vector2(-64,-14),Vector2(-40,-63),Vector2(52,59),
-		Vector2(18,-90),Vector2(-90,32),Vector2(82,73),Vector2(-94,-65)],
-	"waschbaer":[Vector2(9,17),Vector2(-25,7),Vector2(42,40),Vector2(-59,53),Vector2(63,-16),
-		Vector2(87,23),Vector2(-22,91),Vector2(-86,-26),Vector2(66,-93)],
-	"baer":[Vector2(-22,38),Vector2(50,49),Vector2(-64,-45),Vector2(34,-64),Vector2(-82,78),Vector2(-24,-92),Vector2(92,-78)],
-	"fisch":[Vector2(17,31),Vector2(18,36),Vector2(21,27),Vector2(22,33),Vector2(24,39),Vector2(25,29),
-		Vector2(27,34),Vector2(29,40),Vector2(30,26),Vector2(31,31),Vector2(33,36),Vector2(35,32)]
+	"hase":[Vector2(-28,-4),Vector2(28,-5),Vector2(-34,30),Vector2(2,41),Vector2(-58,-31),Vector2(68,-60),Vector2(-46,62),
+		Vector2(-88,6),Vector2(88,-40),Vector2(44,80),Vector2(-60,-93),Vector2(-52,92)],
+	"reh":[Vector2(-56,8),Vector2(-34,56),Vector2(60,2),Vector2(-64,-14),Vector2(-44,-70),Vector2(72,74),
+		Vector2(28,-88),Vector2(-90,32),Vector2(98,72),Vector2(-94,-65)],
+	"waschbaer":[Vector2(12,29),Vector2(-26,-13),Vector2(38,35),Vector2(-52,52),Vector2(63,-16),
+		Vector2(87,27),Vector2(-36,91),Vector2(-86,-26),Vector2(66,-93)],
+	"baer":[Vector2(-42,74),Vector2(58,94),Vector2(-64,-45),Vector2(36,-76),Vector2(-82,78),Vector2(-30,-92),Vector2(92,-78)],
+	"fisch":[Vector2(-20,72),Vector2(-15,77),Vector2(-12,67),Vector2(-8,81),Vector2(-4,73),Vector2(0,65),
+		Vector2(3,79),Vector2(7,71),Vector2(10,83),Vector2(13,66),Vector2(17,76),Vector2(21,71)]
 }
 
 var arena
@@ -35,6 +39,7 @@ var kinds=[]
 var homes=[]
 var paths=[]
 var bodies=[]
+var rigs={}
 var positions={}
 var heads={}
 var gold_id=-1
@@ -56,15 +61,19 @@ func _add(kind,home):
 	var id=kinds.size()
 	kinds.append(kind)
 	homes.append(home)
+	if kind!="fisch": rigs[id]=Gait.new(kind,id)
 	if arena.show_visuals:
 		var body=Node3D.new()
-		body.add_child(arena.model("goldhase" if id==gold_id else kind))
+		var art=arena.model("goldhase" if id==gold_id else kind)
+		body.add_child(art)
+		if rigs.has(id): rigs[id].wear(art)
 		if id==gold_id: GoldHare.decorate(body)
 		body.hide()
 		arena.add_child(body)
 		bodies.append(body)
 	if id==gold_id: paths.append({"return_at":rng.randf_range(30.,55.)})
 	else: paths.append(_spawn(id))
+	if rigs.has(id): rigs[id].follow(paths[id],arena.age)
 
 func _can_cross(a:Vector2,b:Vector2,kind:String):
 	var fish=kind=="fisch"
@@ -161,6 +170,7 @@ func _escape(id,at,heading,yaw):
 
 func follow(id,path):
 	paths[id]=path
+	if rigs.has(id): rigs[id].follow(path,arena.age)
 	if path.has("return_at"):
 		positions.erase(id)
 		heads.erase(id)
@@ -230,7 +240,8 @@ func _sample(id,path):
 		arena.announce(["roam",id,{"return_at":arena.age+3.}])
 		return
 	var length=path.origin.distance_to(path.goal)
-	var phase=TAU*t*length/stats.stride
+	var strides=length/stats.stride
+	var phase=TAU*t*strides
 	var move=smoothstep(0.,EASE*.5,minf(t,1.-t)) if length>0. else 0.
 	var axes=Basis(Vector3.UP,yaw)
 	if not fish:
@@ -243,13 +254,21 @@ func _sample(id,path):
 	var at=Vector3(xz.x,y,xz.y)
 	if kind=="hase": at+=axes.y*Woodland.hop(phase,move)
 	positions[id]=at+axes.y*stats.body.y+axes.z*stats.body.z
-	heads[id]=at+axes.y*stats.head.y+axes.z*stats.head.z
+	var head=Vector3(stats.head.x,stats.head.y,stats.head.z)
+	if not fish:
+		# Grazing, sitting or rearing up takes the head along, for the host as well.
+		Woodland.pose(rigs[id],arena.age,stats.stride,t*strides,strides,move)
+		head+=rigs[id].head_offset(head)
+	heads[id]=at+axes*head
 	if not arena.show_visuals: return
 	var body=bodies[id]
 	body.show()
 	body.position=Vector3(xz.x,y,xz.y)
 	body.basis=axes
 	if id==gold_id: GoldHare.shimmer(body,arena.age)
-	var model=body.get_child(0)
-	if fish or kind=="baer": River.animate(model,kind,phase,move,arena.age+id)
-	else: Woodland.animate(model,kind,phase,move,arena.age+id)
+	if fish:
+		River.animate(body.get_child(0),phase,move,arena.age+id)
+		return
+	var eye=arena.get_viewport().get_camera_3d()
+	if eye and eye.global_position.distance_squared_to(body.global_position)>SIGHT*SIGHT: return
+	rigs[id].apply()

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Each round has its own shop, milestone choices and buried keepsakes.
+const GoldHare=preload("res://gold_hare.gd")
 const ITEMS=["Krone","Fuchs","Umhang","Biene","Minigun","Melone","Zitrone","Erdbeere"]
 const TITLES=["Kirschkrone","Fuchsmütze","Ritterumhang","Bienenkostüm","Apfel-Minigun","Wassermelonen-Schrotflinte","Zitronenkanone","Erdbeerwerfer"]
 const PRICE=[22,16,28,24,36,48,54,42]
@@ -19,7 +20,7 @@ func setup():
 	rng.seed=arena.seed_value+74433
 	for i in 8:
 		for attempt in 24:
-			var r=rng.randf_range(8.,18.) if i<2 else rng.randf_range(20.,72.)
+			var r=rng.randf_range(26.,31.) if i<2 else rng.randf_range(38.,88.)
 			var offset=Vector2.RIGHT.rotated(rng.randf()*TAU)*r
 			var at=arena.ground(offset.x,offset.y)
 			if not arena._clear(at,1.3) or at.y<-.3: continue
@@ -35,15 +36,21 @@ func setup():
 		var x=arena.terrain.height_at(point.x-.3,point.z)-arena.terrain.height_at(point.x+.3,point.z)
 		var z=arena.terrain.height_at(point.x,point.z-.3)-arena.terrain.height_at(point.x,point.z+.3)
 		root.quaternion=Quaternion(Vector3.UP,Vector3(x,.6,z).normalized())
-		for s in [-1,1]:
-			var bar=arena.box(root,Vector3.ZERO,Vector3(.66,.042,.09),Color("ffc548"))
-			bar.rotation.y=s*.78
+		var cross=arena.model("schatzmarke")
+		root.add_child(cross)
+		cross.position.y=-.05
+		cross.rotation.y=id*2.4
 		for j in 3:
-			var spark=arena.ball(root,Vector3(.13*cos(j*2.1),.2+j*.065,.16*sin(j*2.1)),.039,Color("fff1a0"))
-			spark.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			var spark=GoldHare.star()
+			root.add_child(spark)
+			spark.position=Vector3(.3*cos(j*2.1),.3+j*.13,.3*sin(j*2.1))
+			spark.scale=Vector3.ONE*.001
 			var tw=spark.create_tween().set_loops()
-			tw.tween_property(spark,"scale",Vector3(.4,1.95,.4),.42+j*.12)
-			tw.tween_property(spark,"scale",Vector3.ONE*.2,.36)
+			tw.tween_interval(.5*j+.2)
+			tw.tween_property(spark,"scale",Vector3.ONE*.075,.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(spark,"rotation:y",PI*.5,.65).from(0.)
+			tw.tween_property(spark,"scale",Vector3.ONE*.001,.35)
+			tw.tween_interval(1.4-.5*j)
 		markers[id]=root
 
 func excavate(p,at:Vector3,radius:float):
@@ -68,17 +75,19 @@ func uncover(id,index):
 		chest.rotation.y=atan2(dir.x,dir.z)
 	var open=chest.create_tween()
 	open.tween_property(chest,"position:y",at.y+.7,.43).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	open.parallel().tween_property(chest,"scale",Vector3.ONE,.43).from(Vector3(1.22,.6,1.22)).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	open.tween_property(chest.get_node("Deckel"),"rotation:x",-1.92,.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	open.tween_interval(1.7)
-	open.tween_property(chest,"scale",Vector3.ONE*.001,.41)
+	open.tween_property(chest,"scale",Vector3.ONE*.001,.41).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	open.tween_callback(chest.queue_free)
 	for i in 14:
-		var coin=arena.ball(chest,Vector3.UP*.55,.089,Color("ffd74d"))
-		coin.scale.z=.19
+		var coin=arena.model("marke")
+		chest.add_child(coin)
+		coin.position=Vector3.UP*.55
 		var flight=coin.create_tween()
 		flight.tween_interval(.56+.035*i)
 		flight.tween_property(coin,"position",Vector3(.77*cos(i*2.4),1.71+.17*(i%4),.54*sin(i*2.4)),.43)
-		flight.parallel().tween_property(coin,"rotation:y",TAU,.43)
+		flight.parallel().tween_property(coin,"rotation:y",TAU*1.5,.66)
 		flight.tween_property(coin,"scale",Vector3.ONE*.001,.23)
 	var local=arena.roster.get(arena.multiplayer.get_unique_id())
 	if local and local.index==index:
@@ -103,6 +112,9 @@ func choose(id,item:int,milestone:int):
 		arena.announce(["bonus",id,item])
 		return
 	if milestone<0 or item<0 or item>=ITEMS.size(): return
+	if not arena.village.works("markt"):
+		arena.notice.emit(id,arena.village.LOST.markt)
+		return
 	if not (p.owned & (1<<item)) and p.gold<PRICE[item]:
 		arena.notice.emit(id,"Zu wenige Festmarken")
 		return
