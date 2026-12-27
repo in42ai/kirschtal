@@ -482,20 +482,3 @@ class Face:
 		for i in 2:
 			var s=i*2-1
 			ears[i].rotation=Vector3(1.1*pitch-.75*wind,.5*sway,s*(.3*perk-1.9*drop+.25*wind+.4*sway*s))
-
-static func bark():
-	var clip=AudioStreamWAV.new()
-	clip.format=AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate=22050
-	var bytes=PackedByteArray()
-	bytes.resize(26000)
-	var phase_angle=0.
-	for i in 13000:
-		var t=i/22050.
-		var part=t if t<.31 else t-.31
-		var envelope=smoothstep(.0,.014,part)*(1.-smoothstep(.065,.236,part))
-		phase_angle+=TAU*(106.+(47. if t<.31 else 26.)*sin(minf(PI,part*21.))+7.*sin(t*167.))/22050.
-		var sample=sin(phase_angle)+.65*sin(2.*phase_angle)+.52*sin(4.*phase_angle+.8*sin(t*107.))
-		bytes.encode_s16(i*2,roundi(tanh(sample*1.6)*envelope*22000.))
-	clip.data=bytes
-	return clip

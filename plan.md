@@ -109,7 +109,7 @@ Auf **3–6** stehen Kernmühle, Geleekocher, Brausekessel und Schneebesen zur W
 - **Sicht aus beiden Kameras.** Baumkronen, Dächer und Brückenbögen, die in der Bauansicht den anvisierten Boden verdecken, werden lokal ausgeblendet. Unter der Brücke zeigt die Vorschau eindeutig, auf welcher Ebene gebaut wird. Hohe Wälle verdecken weder Warnzeichen noch die markierte Route.
 
 - Alle Figuren, Türme, Pflanzen, Requisiten, Icons, Materialien und Effekte entstehen neu. Blender-Skripte erzeugen die Modelle und exportieren sie als GLB. Eigene generierte Texturen und Shader ergänzen sie. Jeden Entwurf aus mehreren Winkeln und im Spiel aus beiden Kameras prüfen. Kurze Bewegungen wie Kauen, Schaufeln und das Pfeifen vor dem Angriff vermitteln den Spielzustand.
-- Eigene Geräusche und Musik für Baupause, Ansturm und Finale mit ElevenLabs erstellen und lokal abmischen. Das Löffelklappern bleibt über der Musik hörbar und bekommt ein sichtbares Signal. Nur das Produktionswerkzeug liest den Schlüssel aus der privaten `~/.env`. Das Spiel enthält fertiges Audio und braucht keinen API-Zugriff. [Geräusche](https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert) · [Musik](https://elevenlabs.io/docs/api-reference/music/compose/)
+- Eigene Geräusche und Musik für Baupause, Ansturm und Finale mit Codex von OpenAI erstellen und lokal abmischen. Das Löffelklappern bleibt über der Musik hörbar und bekommt ein sichtbares Signal. Das Spiel enthält fertiges Audio und braucht keinen API-Zugriff.
 
 ## Technischer Plan
 
@@ -125,7 +125,7 @@ Auf **3–6** stehen Kernmühle, Geleekocher, Brausekessel und Schneebesen zur W
 
 ### Multiplayer ohne dedizierten Spielserver
 
-Version **0.3.0** verwendet für LAN und Internet dieselbe Lobby, dieselben Spielregeln und denselben Abgleich der Spielwelt. Die Spielinstanz des Hosts berechnet die Partie.
+Version **0.3.1** verwendet für LAN und Internet dieselbe Lobby, dieselben Spielregeln und denselben Abgleich der Spielwelt. Die Spielinstanz des Hosts berechnet die Partie.
 
 1. **Heimnetz.** Jeder Gast verbindet sich per ENet mit der lokalen IPv4-Adresse des Hosts auf UDP-Port 28763. Die Adresse kommt aus der Antwort auf die LAN-Suche oder aus der manuellen Eingabe über **Direkt mit IP verbinden**. Die Lobby und das Pausenmenü zeigen dem Host seine verfügbaren Adressen samt Netzwerkadapter an.
 2. **Internet.** Für jeden Beitritt tauschen Host und Gast über öffentliche Nostr-Relays signierte, verschlüsselte Nachrichten aus. [Godots WebRTC](https://docs.godotengine.org/en/stable/tutorials/networking/webrtc.html) und die [Desktop-Erweiterung](https://github.com/godotengine/webrtc-native/releases/tag/1.2.2-stable) prüfen direkte Verbindungswege mit ICE und STUN. Scheitern alle direkten Wege, kann der Gast dieser Partie nicht beitreten. Bei 16 Menschen unterhält der Host [15 Verbindungen](https://docs.godotengine.org/en/stable/classes/class_webrtcmultiplayerpeer.html). KI benötigt keine Leitung.

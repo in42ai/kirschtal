@@ -493,7 +493,7 @@ func sound_menu():
 	volume_control("Andere Geräusche","Effects")
 	mute_button=button(stack,"",main.mute)
 	update_mute()
-	label(stack,"Musik mit Eleven Music von ElevenLabs",15,MINT)
+	label(stack,"Musik und Geräusche mit Codex von OpenAI",15,MINT)
 	button(stack,"Zurück",settings,true)
 
 func update_mute():

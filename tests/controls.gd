@@ -101,6 +101,7 @@ func check_sound():
 	game._effect("treffer")
 	check(game.get_child(-1).bus=="Hits","hits have their own volume")
 	check(game.mine.weather.shower.bus=="Weather" and game.mine.weather.thunder.bus=="Weather","rain has its own volume")
+	check(game.mine.weather.shower.stream.loop and not game.mine.weather.thunder.stream.loop,"only rain repeats")
 	for track in ["welle","finale","wiese"]:
 		game._track(track)
 		check(AudioServer.is_bus_mute(music) and game.music.bus=="Music","quiet track change "+track)

@@ -11,7 +11,7 @@ var loading=preload("res://loading.gd").new()
 const SOUND_BUSES={"Music":50,"Weather":60,"Hits":70,"Effects":80}
 # The recordings differ by more than 20 dB. These levels make them about equally loud,
 # and quieter the more often they are heard.
-const LOUDNESS={"kern":-23,"plopp":-20,"treffer":-14,"erde":-13,"bau":-10,"krach":-10,"kauen":-11,"loeffel":-5,"pfiff":-24,"glocke":-16,"bellen":-21}
+const LOUDNESS={"kern":-23,"plopp":-14,"treffer":-14,"erde":-13,"bau":-10,"krach":-6,"kauen":-11,"loeffel":-5,"pfiff":-21,"glocke":-16,"bellen":-19}
 const HITS=["kern","plopp","treffer"]
 var sound_save=Timer.new()
 var music=AudioStreamPlayer.new()
@@ -98,11 +98,8 @@ func _ready():
 		filter_id=AudioServer.get_bus_effect_count(0)
 		AudioServer.add_bus_effect(0,low_pass)
 		AudioServer.set_bus_effect_enabled(0,filter_id,false)
-		for name in ["wiese","welle","finale","erde","bau","plopp","krach","loeffel","kauen","pfiff","glocke"]:
+		for name in ["wiese","welle","finale","erde","bau","plopp","krach","loeffel","kauen","pfiff","glocke","kern","treffer","bellen"]:
 			clips[name]=load("res://audio/%s.mp3"%name)
-		clips.kern=_pip_sound()
-		clips.treffer=_hit_sound()
-		clips.bellen=preload("res://guard.gd").bark()
 		_show_valley()
 	ui.home()
 	if profile_error!=OK: ui.note("Rekorde konnten nicht geladen werden.")
@@ -235,35 +232,6 @@ func toggle_blood():
 		return
 	blood=not blood
 	if mine: mine.blood=blood
-
-func _pip_sound():
-	var clip=AudioStreamWAV.new()
-	clip.format=AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate=22050
-	var bytes=PackedByteArray()
-	bytes.resize(3200)
-	for i in 1600:
-		var t=i/22050.
-		var chirp=sin(TAU*(109.*t+4.4*(1.-exp(-116.*t))))
-		bytes.encode_s16(i*2,roundi(24500*chirp*exp(-67.*t)))
-	clip.data=bytes
-	return clip
-
-# Two soft wooden notes for a shot animal.
-func _hit_sound():
-	var clip=AudioStreamWAV.new()
-	clip.format=AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate=22050
-	var bytes=PackedByteArray()
-	bytes.resize(16000)
-	for i in 8000:
-		var sample=0.
-		for note in [[0.,330.],[.075,494.]]:
-			var t=i/22050.-note[0]
-			if t>0.: sample+=(sin(TAU*note[1]*t)+.22*sin(TAU*note[1]*3.9*t)*exp(-40.*t))*exp(-17.*t)*minf(1.,t*250.)
-		bytes.encode_s16(i*2,roundi(15000*sample))
-	clip.data=bytes
-	return clip
 
 func mute():
 	AudioServer.set_bus_mute(0,not AudioServer.is_bus_mute(0))

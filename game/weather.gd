@@ -55,8 +55,10 @@ func setup():
 	bow=_bow()
 	lightning=_bolt(rng)
 	_lights()
-	shower=_noise(rng,true)
-	thunder=_noise(rng,false)
+	shower=_speaker("regen")
+	shower.stream.loop=true
+	thunder=_speaker("donner")
+	thunder.volume_db=-10.
 	_daylight()
 
 func _daylight():
@@ -110,7 +112,7 @@ func tick(dt:float):
 	if rain>0.:
 		streaks.material_override.set_shader_parameter("clock",arena.age)
 		streaks.material_override.set_shader_parameter("strength",rain)
-		shower.volume_db=linear_to_db(rain*.12)
+		shower.volume_db=linear_to_db(rain*.17)
 		if not shower.playing: shower.play()
 	elif shower.playing: shower.stop()
 	var glow=clampf(dusk*.62+night+.36*storm,0.,1.)
@@ -310,44 +312,9 @@ func _bolt(rng):
 	arena.add_child(bolt)
 	return bolt
 
-# Synthesise a soft rush of rain with single drops, and a low, rolling thunderclap.
-func _noise(rng,raining:bool):
-	var data=PackedByteArray()
-	var rate=11025
-	var n=rate*(2 if raining else 3)
-	data.resize(n*2)
-	var gust=0.
-	var roll=0.
-	var hum=0.
-	var drop=0.
-	var pitch=0.
-	for i in n:
-		var t=float(i)/rate
-		var sample=rng.randf_range(-1.,1.)
-		gust=lerpf(gust,sample,.31)
-		var wave=0.
-		if raining:
-			roll=lerpf(roll,gust,.3)
-			if rng.randf()<.006:
-				drop=rng.randf_range(.05,.3)
-				pitch=rng.randf_range(.35,.95)
-			drop*=.985
-			hum=lerpf(hum,roll,.06)
-			wave=(roll-hum)*1.3+drop*sin(i*pitch)
-		else:
-			roll=lerpf(roll,gust,.033)
-			wave=(roll*3.+gust*.52*exp(-7.*t))*exp(-1.35*t)*(.78+.18*sin(9.*t))
-		data.encode_s16(i*2,clampi(roundi(wave*32767.),-32767,32767))
-	var clip=AudioStreamWAV.new()
-	clip.format=AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate=rate
-	clip.data=data
-	if raining:
-		clip.loop_mode=AudioStreamWAV.LOOP_FORWARD
-		clip.loop_end=n
+func _speaker(name):
 	var speaker=AudioStreamPlayer.new()
 	speaker.bus="Weather"
-	speaker.stream=clip
-	if not raining: speaker.volume_db=-10.
+	speaker.stream=load("res://audio/%s.mp3"%name)
 	arena.add_child(speaker)
 	return speaker

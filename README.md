@@ -233,7 +233,7 @@ Der Host wählt Koop oder Duell und die Zahl der KI-Spieler. Sobald alle Gäste 
 
 - **Code** is available under the [MIT License](LICENSE), including the scripts that generate the artwork.
 - **Original artwork** including the 3D models and graphics is available under [CC BY 4.0](LICENSE.artwork.md).
-- **Music** for the village, waves and finale was generated with [Eleven Music by ElevenLabs](https://elevenlabs.io/music). Eight sound effects were generated with ElevenLabs Sound Effects. These recordings are included in the playable builds and excluded from the MIT and CC BY licenses. See the [audio notice](scripts/LICENSE.audio.txt).
+- **Music and sounds** were generated with Codex by OpenAI. These recordings are included in the playable builds and excluded from the MIT and CC BY licenses. See the [audio notice](scripts/LICENSE.audio.txt).
 - **Third-party software** has its own licenses in the `licenses` folder of each release. The website uses [Nunito](docs/fonts/nunito-OFL.txt) and [Titan One](docs/fonts/titanone-OFL.txt) under the SIL Open Font License.
 
 ## Website und Downloads
@@ -244,7 +244,7 @@ Die zweisprachige [Projektseite](https://in42ai.github.io/kirschtal/) liegt voll
 
 Die mitgelieferten Buildskripte laufen auf macOS mit Apple Silicon. Du brauchst Xcode Command Line Tools, CMake ab 3.22, Git und Python ab 3.11 mit venv. Nach der Einrichtung liegen Engine, Vorlagen und Übersetzungswerkzeuge unter `.tools/`.
 
-**Audio vor dem ersten Import bereitstellen.** Lege die elf MP3s in `game/audio/` mit den Namen aus [art/audio.py](art/audio.py) ab. `python3 art/audio.py --check` listet fehlende Dateien ohne API-Aufruf auf. Passe bei eigenen Aufnahmen die Credits im Einstellungsmenü und in den Lizenzhinweisen an. Wer die Clips über ElevenLabs neu erzeugen will, kann `python3 art/audio.py` mit einem eigenen `ELEVENLABS_API_KEY` in `~/.env` ausführen. Das Skript erzeugt nur fehlende Clips und kann Guthaben verbrauchen. Das fertige Spiel braucht keinen Schlüssel.
+**Audio vor dem ersten Import bereitstellen.** Lege die sechzehn MP3s in `game/audio/` mit den Namen aus [art/audio.py](art/audio.py) ab. Dort steht auch, wie jede klingen soll. `python3 art/audio.py` listet fehlende Dateien auf. Passe bei eigenen Aufnahmen die Credits im Einstellungsmenü und in den Lizenzhinweisen an.
 
 ```sh
 ./scripts/setup-mac

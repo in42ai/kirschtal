@@ -2,7 +2,7 @@
 # Export the x86-64 releases after scripts/cross-build.
 set -eu
 cd "$(dirname "$0")/.."
-python3 art/audio.py --check
+python3 art/audio.py
 mkdir -p .tools/templates build/linux-x86_64 build/windows-x86_64
 unzip -joq .tools/templates.tpz templates/linux_release.x86_64 \
     templates/windows_release_x86_64.exe -d .tools/templates
